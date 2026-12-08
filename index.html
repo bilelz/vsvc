@@ -322,15 +322,32 @@
         text-overflow: ellipsis;
       }
       /* Barre des équipes : segments en ligne, défilement horizontal sur mobile */
+      .teams-wrap {
+        margin-top: 8px;
+        border-radius: 999px;
+        overflow: hidden;
+      }
       .teams {
         display: flex;
         gap: 2px;
-        margin-top: 8px;
         padding: 4px;
         min-height: 48px;
-        border-radius: 999px;
         overflow-x: auto;
         scrollbar-width: none;
+        --f: 72px;
+      }
+      /* fondu sur le(s) bord(s) où il reste des équipes à faire défiler */
+      .teams.fl-r {
+        -webkit-mask-image: linear-gradient(to right, #000 calc(100% - var(--f)), transparent);
+        mask-image: linear-gradient(to right, #000 calc(100% - var(--f)), transparent);
+      }
+      .teams.fl-l {
+        -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--f));
+        mask-image: linear-gradient(to right, transparent, #000 var(--f));
+      }
+      .teams.fl-l.fl-r {
+        -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--f), #000 calc(100% - var(--f)), transparent);
+        mask-image: linear-gradient(to right, transparent, #000 var(--f), #000 calc(100% - var(--f)), transparent);
       }
       .teams::-webkit-scrollbar {
         display: none;
@@ -474,8 +491,10 @@
         ><button id="week">Cette semaine</button
         ><button id="next">Suiv. ›</button>
       </div>
-      <div class="teams glass" id="team" role="group" aria-label="Prochains matchs d'une équipe">
-        <span class="ph">Équipes…</span>
+      <div class="teams-wrap glass">
+        <div class="teams" id="team" role="group" aria-label="Prochains matchs d'une équipe">
+          <span class="ph">Équipes…</span>
+        </div>
       </div>
       <section class="box glass wait" id="box" aria-live="polite">
         <div class="box-head">
@@ -815,6 +834,13 @@
           });
         $("week").onclick = () => go({ w: 0, d: false, team: "" });
         $("today").onclick = () => go({ w: 0, d: true, team: "" });
+        const fade = () => {
+          const t = $("team");
+          t.classList.toggle("fl-l", t.scrollLeft > 2);
+          t.classList.toggle("fl-r", t.scrollLeft + t.clientWidth < t.scrollWidth - 2);
+        };
+        $("team").addEventListener("scroll", fade, { passive: true });
+        window.addEventListener("resize", fade);
         $("team").onclick = (e) => {
           const b = e.target.closest("button");
           if (b)
@@ -899,6 +925,7 @@
               }
               $("team").append(b);
             }
+            fade();
             readHash();
             render();
           } catch (e) {
