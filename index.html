@@ -44,7 +44,7 @@
          et n'affiche le calendrier Google qu'à la demande. Aucune police ni script externe. -->
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src https://www.googleapis.com; frame-src https://calendar.google.com; base-uri 'self'; form-action 'none'"
+      content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src https://www.googleapis.com; frame-src 'none'; base-uri 'self'; form-action 'none'"
     />
     <link rel="preload" href="fonts/barlow-400.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="fonts/barlow-condensed-700.woff2" as="font" type="font/woff2" crossorigin />
@@ -522,49 +522,178 @@
         color: var(--court);
         text-decoration: underline;
       }
-      .frame {
-        padding: 6px;
+      /* Calendrier du mois, dessiné à partir des matchs déjà chargés */
+      .mcal {
+        padding: 16px 16px 14px;
         border-radius: 26px;
       }
-      .gate {
-        display: grid;
-        place-items: center;
-        align-content: center;
-        min-height: 140px;
-        padding: 20px;
-        text-align: center;
+      .mcal-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 10px;
       }
-      .gate-btn {
-        height: 42px;
-        padding: 0 20px;
+      .mcal-head h3 {
+        margin: 0;
+        font: 700 22px/1 "Barlow Condensed", Barlow, sans-serif;
+        text-transform: capitalize;
+      }
+      .mcal-head button {
+        width: 38px;
+        height: 38px;
         border: 1px solid var(--edge);
         border-radius: 999px;
-        background: var(--glass-hi);
-        box-shadow: inset 0 1px 0 var(--rim);
+        background: transparent;
         color: var(--court);
-        font-weight: 600;
+        font-size: 20px;
+        line-height: 1;
         cursor: pointer;
-        transition: transform 0.25s var(--spring);
+        transition: transform 0.25s var(--spring), background-color 0.2s;
       }
-      .gate-btn:active {
-        transform: scale(0.96);
+      .mcal-head button:hover {
+        background: var(--glass-hi);
       }
-      .cal iframe[hidden] {
-        display: none;
+      .mcal-head button:active {
+        transform: scale(0.9);
       }
-      .cal iframe {
-        display: block;
-        width: 100%;
-        height: 640px;
-        border: 0;
-        border-radius: 20px;
-        background: #fff;
-        filter: var(--cal-filter);
+      .mgrid {
+        display: grid;
+        grid-template-columns: repeat(7, minmax(0, 1fr));
+        gap: 4px;
+      }
+      .mgrid .wd {
+        padding: 2px 0 6px;
+        text-align: center;
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--mute);
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      .day {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 3px;
+        min-height: 86px;
+        padding: 5px;
+        border: 1px solid transparent;
+        border-radius: 12px;
+        background: transparent;
+        color: var(--ink);
+        text-align: left;
+        cursor: pointer;
+        transition: background-color 0.2s, transform 0.25s var(--spring);
+      }
+      .day:hover {
+        background: var(--glass-hi);
+      }
+      .day:active {
+        transform: scale(0.95);
+      }
+      .day.out {
+        opacity: 0.38;
+      }
+      .day.wk {
+        background: color-mix(in srgb, var(--court-solid) 8%, transparent);
+      }
+      .day .n {
+        align-self: flex-start;
+        display: grid;
+        place-items: center;
+        min-width: 24px;
+        height: 24px;
+        padding: 0 4px;
+        border-radius: 999px;
+        font-size: 13px;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+      }
+      .day.today .n {
+        background: var(--court-solid);
+        color: #fff;
+      }
+      .evs {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+      .ev {
+        --c: var(--court);
+        overflow: hidden;
+        padding: 1px 6px;
+        border-radius: 6px;
+        background: color-mix(in srgb, var(--c) 14%, transparent);
+        color: var(--c);
+        font-size: 12px;
+        font-weight: 600;
+        line-height: 1.5;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+      }
+      .ev.away {
+        --c: var(--orange);
+      }
+      .ev .i {
+        margin-right: 4px;
+        font-size: 11px;
+      }
+      .ev.x {
+        --c: var(--mute);
+        text-decoration: line-through;
+      }
+      .legend {
+        display: flex;
+        justify-content: center;
+        gap: 16px;
+        margin-top: 10px;
+        font-size: 13px;
+        color: var(--mute);
+      }
+      /* Mobile : les matchs deviennent des points de couleur */
+      @media (max-width: 600px) {
+        .mcal {
+          padding: 12px 8px 12px;
+        }
+        .mgrid {
+          gap: 2px;
+        }
+        .day {
+          align-items: center;
+          min-height: 52px;
+          padding: 4px 0;
+        }
+        .day .n {
+          align-self: center;
+        }
+        .evs {
+          flex-direction: row;
+          flex-wrap: wrap;
+          justify-content: center;
+          gap: 3px;
+        }
+        .ev {
+          padding: 0;
+          background: none;
+          line-height: 1;
+        }
+        .ev span:not(.i) {
+          display: none;
+        }
+        .ev .i {
+          margin: 0;
+          font-size: 13px;
+        }
+        .ev.x .i {
+          opacity: 0.6;
+        }
+      }
+      @media (min-width: 601px) {
+        .legend {
+          display: none;
+        }
       }
       @media (max-width: 600px) {
-        .cal iframe {
-          height: 520px;
-        }
         .box li {
           grid-template-columns: 6.1em 1.7em minmax(0, 1fr);
           font-size: 16px;
@@ -658,11 +787,14 @@
         <h2>Calendrier de la saison</h2>
         <a id="pub" target="_blank" rel="noopener noreferrer">Ouvrir le calendrier ↗</a>
       </div>
-      <div class="frame glass">
-        <div class="gate" id="gate">
-          <button class="gate-btn" id="showCal">Afficher le calendrier</button>
+      <div class="mcal glass">
+        <div class="mcal-head">
+          <button id="mPrev" aria-label="Mois précédent">‹</button>
+          <h3 id="mTitle" aria-live="polite"></h3>
+          <button id="mNext" aria-label="Mois suivant">›</button>
         </div>
-        <iframe id="gcal" title="Calendrier des matchs VSVC" hidden></iframe>
+        <div class="mgrid" id="mGrid"></div>
+        <div class="legend"><span>🏠 Domicile</span><span>✈️ Extérieur</span></div>
       </div>
     </section>
     <footer>
@@ -919,6 +1051,7 @@
             "",
             h || location.pathname + location.search,
           );
+          syncCal();
         }
 
         function readHash() {
@@ -1001,19 +1134,117 @@
           $("copy").classList.toggle("done", ok);
         };
 
-        /* ===== Calendrier intégré ===== */
+        /* ===== Calendrier du mois ===== */
         const cid = encodeURIComponent(CONFIG.CALENDAR_ID);
         const embed = `https://calendar.google.com/calendar/embed?src=${cid}&ctz=Europe%2FParis&hl=fr&wkst=2`;
-        // chargé seulement au clic : pas de cookies ni de traceurs Google sinon
-        $("showCal").onclick = () => {
-          $("gcal").src =
-            embed +
-            "&showTitle=0&showPrint=0&showCalendars=0&showTz=0&mode=" +
-            (innerWidth < 600 ? "AGENDA" : "MONTH");
-          $("gcal").hidden = false;
-          $("gate").remove();
+        $("pub").href = embed; // l'agenda Google reste accessible par lien
+        const DAY = 864e5;
+        const MOIS = new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric" });
+        const LONG = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+        const ymd = (d) => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+        const mondayOfDate = (d) => {
+          const t = new Date(d);
+          t.setHours(0, 0, 0, 0);
+          t.setDate(t.getDate() - ((t.getDay() + 6) % 7));
+          return t;
         };
-        $("pub").href = embed;
+        const teamOf = (m) => {
+          const t = (m.raw.match(/\bVSVC\s+[\w-]+/i) || [m.title])[0];
+          return t.toUpperCase().replace(/\s+/, " ");
+        };
+        let calM = new Date();
+        calM.setDate(1);
+
+        function drawCal() {
+          const grid = $("mGrid");
+          grid.textContent = "";
+          $("mTitle").textContent = MOIS.format(calM);
+          for (const w of ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"]) {
+            const h = document.createElement("div");
+            h.className = "wd";
+            h.textContent = innerWidth <= 600 ? w[0] : w;
+            grid.append(h);
+          }
+          // matchs par jour (filtrés sur l'équipe ciblée)
+          const re = state.team ? teamRe(state.team) : null;
+          const byDay = new Map();
+          for (const m of events) {
+            if (re && !re.test(m.raw)) continue;
+            const k = ymd(m.start);
+            byDay.set(k, [...(byDay.get(k) || []), m]);
+          }
+          // semaine affichée dans l'encart, surlignée
+          const wkFrom = !state.team && !state.d ? mondayOf(state.w) : null;
+          const today = ymd(new Date());
+          const first = mondayOfDate(calM);
+          const last = new Date(calM.getFullYear(), calM.getMonth() + 1, 0);
+          for (let d = new Date(first); d <= last || d.getDay() !== 1; d.setDate(d.getDate() + 1)) {
+            const k = ymd(d);
+            const list = byDay.get(k) || [];
+            const b = document.createElement("button");
+            b.className = "day";
+            if (d.getMonth() !== calM.getMonth()) b.classList.add("out");
+            if (k === today) b.classList.add("today");
+            if (wkFrom && d >= wkFrom && d - wkFrom < 7 * DAY) b.classList.add("wk");
+            if (state.d && k === today) b.classList.add("wk");
+            b.setAttribute(
+              "aria-label",
+              LONG.format(d) + (list.length ? ` : ${list.length} match${list.length > 1 ? "s" : ""}` : ""),
+            );
+            const n = document.createElement("span");
+            n.className = "n";
+            n.textContent = d.getDate();
+            const evs = document.createElement("span");
+            evs.className = "evs";
+            for (const m of list) {
+              const e = document.createElement("span");
+              e.className = "ev " + (m.cancelled ? "x" : m.home ? "home" : "away");
+              const i = document.createElement("span");
+              i.className = "i";
+              i.textContent = icon(m);
+              const t = document.createElement("span");
+              t.textContent = teamOf(m);
+              e.append(i, t);
+              e.title = lineText(m);
+              evs.append(e);
+            }
+            b.append(n, evs);
+            const day = new Date(d);
+            b.onclick = () => {
+              const w = Math.round((mondayOfDate(day) - mondayOf(0)) / DAY / 7);
+              go({ w, d: false, team: "" });
+              $("box").scrollIntoView({ behavior: "smooth", block: "start" });
+            };
+            grid.append(b);
+          }
+        }
+        // le mois suit la semaine affichée (sauf vue équipe)
+        function syncCal() {
+          let ref;
+          if (state.team) {
+            // vue équipe : mois de son prochain match
+            const re = teamRe(state.team), now = new Date();
+            const next = events.find((m) => m.start >= now && re.test(m.raw));
+            ref = next ? next.start : null;
+          } else ref = state.d ? new Date() : new Date(mondayOf(state.w).getTime() + 3 * DAY);
+          if (ref) calM = new Date(ref.getFullYear(), ref.getMonth(), 1);
+          drawCal();
+        }
+        $("mPrev").onclick = () => {
+          calM = new Date(calM.getFullYear(), calM.getMonth() - 1, 1);
+          drawCal();
+        };
+        $("mNext").onclick = () => {
+          calM = new Date(calM.getFullYear(), calM.getMonth() + 1, 1);
+          drawCal();
+        };
+        let lastNarrow = innerWidth <= 600;
+        addEventListener("resize", () => {
+          if ((innerWidth <= 600) !== lastNarrow) {
+            lastNarrow = !lastNarrow;
+            drawCal();
+          }
+        });
 
         /* ===== Démarrage ===== */
         (async () => {
