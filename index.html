@@ -40,12 +40,40 @@
         if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
       } catch (e) {}
     </script>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=Barlow:wght@400;500;600&display=swap"
-      rel="stylesheet"
+    <!-- Vie privée : la page ne peut joindre que l'API Google Agenda (données des matchs)
+         et n'affiche le calendrier Google qu'à la demande. Aucune police ni script externe. -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src https://www.googleapis.com; frame-src https://calendar.google.com; base-uri 'self'; form-action 'none'"
     />
+    <link rel="preload" href="fonts/barlow-400.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="fonts/barlow-condensed-700.woff2" as="font" type="font/woff2" crossorigin />
     <style>
+      /* Polices Barlow hébergées sur le site (licence OFL : fonts/OFL.txt), sous-ensemble latin */
+      @font-face {
+        font-family: "Barlow";
+        font-weight: 400;
+        font-display: swap;
+        src: url(fonts/barlow-400.woff2) format("woff2");
+      }
+      @font-face {
+        font-family: "Barlow";
+        font-weight: 500;
+        font-display: swap;
+        src: url(fonts/barlow-500.woff2) format("woff2");
+      }
+      @font-face {
+        font-family: "Barlow";
+        font-weight: 600;
+        font-display: swap;
+        src: url(fonts/barlow-600.woff2) format("woff2");
+      }
+      @font-face {
+        font-family: "Barlow Condensed";
+        font-weight: 700;
+        font-display: swap;
+        src: url(fonts/barlow-condensed-700.woff2) format("woff2");
+      }
       /* Liquid glass : panneaux translucides floutés sur un fond de couleurs mouvantes.
          Clair / sombre / auto via data-theme sur <html> (absent = suit le système). */
       :root {
@@ -455,7 +483,7 @@
         <div class="box-head">
           <h2 id="title">Chargement…</h2>
           <div class="acts">
-            <a class="copy" id="rank" target="_blank" rel="noopener" title="Classement de la poule sur le site FSGT" hidden>Classement ↗</a>
+            <a class="copy" id="rank" target="_blank" rel="noopener noreferrer" title="Classement de la poule sur le site FSGT" hidden>Classement ↗</a>
           </div>
         </div>
         <ul id="list"></ul>
@@ -497,6 +525,32 @@
       .frame {
         padding: 6px;
         border-radius: 26px;
+      }
+      .gate {
+        display: grid;
+        place-items: center;
+        align-content: center;
+        min-height: 140px;
+        padding: 20px;
+        text-align: center;
+      }
+      .gate-btn {
+        height: 42px;
+        padding: 0 20px;
+        border: 1px solid var(--edge);
+        border-radius: 999px;
+        background: var(--glass-hi);
+        box-shadow: inset 0 1px 0 var(--rim);
+        color: var(--court);
+        font-weight: 600;
+        cursor: pointer;
+        transition: transform 0.25s var(--spring);
+      }
+      .gate-btn:active {
+        transform: scale(0.96);
+      }
+      .cal iframe[hidden] {
+        display: none;
       }
       .cal iframe {
         display: block;
@@ -602,19 +656,18 @@
     <section class="cal">
       <div class="cal-head">
         <h2>Calendrier de la saison</h2>
-        <a id="pub" target="_blank" rel="noopener">Ouvrir le calendrier ↗</a>
+        <a id="pub" target="_blank" rel="noopener noreferrer">Ouvrir le calendrier ↗</a>
       </div>
       <div class="frame glass">
-        <iframe
-          id="gcal"
-          title="Calendrier des matchs VSVC"
-          loading="lazy"
-        ></iframe>
+        <div class="gate" id="gate">
+          <button class="gate-btn" id="showCal">Afficher le calendrier</button>
+        </div>
+        <iframe id="gcal" title="Calendrier des matchs VSVC" hidden></iframe>
       </div>
     </section>
     <footer>
       Calendrier synchronisé depuis
-      <a href="https://www.volleyfsgtidf.org/" target="_blank" rel="noopener"
+      <a href="https://www.volleyfsgtidf.org/" target="_blank" rel="noopener noreferrer"
         >volleyfsgtidf.org</a
       >
       · décalages gérés par les capitaines
@@ -951,10 +1004,15 @@
         /* ===== Calendrier intégré ===== */
         const cid = encodeURIComponent(CONFIG.CALENDAR_ID);
         const embed = `https://calendar.google.com/calendar/embed?src=${cid}&ctz=Europe%2FParis&hl=fr&wkst=2`;
-        $("gcal").src =
-          embed +
-          "&showTitle=0&showPrint=0&showCalendars=0&showTz=0&mode=" +
-          (innerWidth < 600 ? "AGENDA" : "MONTH");
+        // chargé seulement au clic : pas de cookies ni de traceurs Google sinon
+        $("showCal").onclick = () => {
+          $("gcal").src =
+            embed +
+            "&showTitle=0&showPrint=0&showCalendars=0&showTz=0&mode=" +
+            (innerWidth < 600 ? "AGENDA" : "MONTH");
+          $("gcal").hidden = false;
+          $("gate").remove();
+        };
         $("pub").href = embed;
 
         /* ===== Démarrage ===== */
