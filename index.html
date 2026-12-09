@@ -15,7 +15,7 @@
     <meta property="og:title" content="🏐 Matchs VSVC" />
     <meta property="og:description" content="Les matchs de la semaine, les prochains matchs de chaque équipe et le calendrier de la saison (FSGT · VB 93)." />
     <meta property="og:url" content="https://bilelz.github.io/vsvc/" />
-    <meta property="og:image" content="https://bilelz.github.io/vsvc/og-vi.jpg" />
+    <meta property="og:image" content="https://bilelz.github.io/vsvc/og-vi.jpg?v=2" />
     <meta property="og:image:type" content="image/jpeg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
@@ -23,7 +23,7 @@
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="🏐 Matchs VSVC" />
     <meta name="twitter:description" content="Les matchs de la semaine, les prochains matchs de chaque équipe et le calendrier de la saison." />
-    <meta name="twitter:image" content="https://bilelz.github.io/vsvc/og-vi.jpg" />
+    <meta name="twitter:image" content="https://bilelz.github.io/vsvc/og-vi.jpg?v=2" />
     <meta name="theme-color" content="#1f5ae0" />
     <!-- Pas d'indexation : moteurs de recherche et IA -->
     <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex, noai, noimageai" />
@@ -352,7 +352,7 @@
       }
       /* le ballon : l'émoji, en couleur */
       [data-style="vi"] .beach .net span,
-      [data-style="vi"] header .vi-net span {
+      header .vi-net span {
         position: absolute;
         line-height: 1;
         font-style: normal;
@@ -372,14 +372,17 @@
         text-transform: uppercase;
         letter-spacing: 0.01em;
       }
-      [data-style="vi"] header h1 {
-        font-size: clamp(32px, 7vw, 50px);
-      }
       [data-style="vi"] header h1 .brand {
-        background: linear-gradient(90deg, #ff2e88, #ff8a3d 55%, #ffd166);
+        /* en clair, teintes plus soutenues : le jaune ne se lisait pas sur le ciel rose */
+        background: linear-gradient(
+          90deg,
+          light-dark(#d10f63, #ff2e88),
+          light-dark(#e6531c, #ff8a3d) 55%,
+          light-dark(#d9790a, #ffd166)
+        );
         -webkit-background-clip: text;
         background-clip: text;
-        filter: drop-shadow(0 0 14px rgb(255 46 136 / 0.45));
+        filter: drop-shadow(0 0 14px rgb(255 46 136 / 0.35));
       }
       [data-style="vi"] .nav button[aria-pressed="true"],
       [data-style="vi"] .teams button[aria-pressed="true"] {
@@ -435,9 +438,10 @@
       }
     </style>
     <header>
-      <div class="bar glass">
+      <div class="bar glass" role="button" tabindex="0" aria-label="Changer de style : Classique ou VSVC VI">
+        <div class="banner" aria-hidden="true"></div>
         <div>
-          <h1><span class="emo">🏐</span> Matchs <span class="brand">VSVC</span></h1>
+          <h1><span class="emo">🏐</span> <span class="brand">VSVC</span></h1>
           <p>FSGT · VB 93 · saison 2026/27</p>
         </div>
         <span class="vi-net" aria-hidden="true"><span>🏐</span></span>
@@ -555,6 +559,14 @@
       }
       .box h2 {
         font-size: 24px;
+      }
+      /* sous-titre (« prochains matchs », « semaine du … ») sur sa propre ligne */
+      .box h2 .sub {
+        display: block;
+        margin-top: 2px;
+        font-size: 0.62em;
+        font-weight: 600;
+        color: var(--mute);
       }
       .box ul {
         list-style: none;
@@ -1323,7 +1335,18 @@
           picks.forEach((b) => b.setAttribute("aria-pressed", b.dataset.s === (root.dataset.style || "")));
         };
         // un clic n'importe où sur le sélecteur bascule de l'un à l'autre
-        document.querySelector(".style-pick").onclick = () => setStyle(root.dataset.style ? "" : "vi");
+        const flip = () => setStyle(root.dataset.style ? "" : "vi");
+        document.querySelector(".style-pick").onclick = flip;
+        // clic sur l'en-tête : même bascule (petit secret pour les curieux)
+        const bar = document.querySelector("header .bar");
+        bar.title = "Changer de style";
+        bar.onclick = flip;
+        bar.onkeydown = (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            flip();
+          }
+        };
         setStyle(root.dataset.style || "");
       }
     </script>
@@ -1500,7 +1523,16 @@
             const emo = document.createElement("span");
             emo.className = "emo";
             emo.textContent = "🏐";
-            $("title").replaceChildren(emo, " " + s.head);
+            // « VSVC 1 – prochains matchs » : la précision après le tiret, en dessous et en plus petit
+            const [main, ...rest] = s.head.split(" – ");
+            const parts = [emo, " " + main];
+            if (rest.length) {
+              const sub = document.createElement("small");
+              sub.className = "sub";
+              sub.textContent = rest.join(" – ");
+              parts.push(sub);
+            }
+            $("title").replaceChildren(...parts);
           }
           const ul = $("list");
           ul.textContent = "";
@@ -1934,12 +1966,12 @@
     <style>
       /* ===== VSVC VI : clins d'œil au beach-volley ===== */
       /* bande de sable ondulée au pied des cartes */
-      [data-style="vi"] header .bar,
+      header .bar,
       [data-style="vi"] .box {
         position: relative;
         isolation: isolate;
       }
-      [data-style="vi"] header .bar::after,
+      header .bar::after,
       [data-style="vi"] .box::after {
         content: "";
         position: absolute;
@@ -1961,7 +1993,7 @@
         pointer-events: none;
       }
       /* petit filet et ballon en vol dans l'en-tête */
-      [data-style="vi"] header .vi-net {
+      header .vi-net {
         display: block;
         position: absolute;
         z-index: -1;
@@ -1972,27 +2004,86 @@
         container-type: size;
         pointer-events: none;
       }
-      [data-style="vi"] header .vi-net::before {
+      header .vi-net::before {
         content: "";
         position: absolute;
         inset: 0;
-        background: var(--court);
-        opacity: 0.4;
+        background: light-dark(#d81b6a, #ff5cab);
+        opacity: 0.45;
         -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 64'%3E%3Cg fill='none' stroke='%23000' stroke-linecap='round'%3E%3Cpath d='M14 64V30M106 64V30' stroke-width='2.4'/%3E%3Cpath d='M14 31H106' stroke-width='2.6'/%3E%3Cpath d='M14 46H106' stroke-width='1.2'/%3E%3Cpath d='M24 31V46M34 31V46M44 31V46M54 31V46M64 31V46M74 31V46M84 31V46M94 31V46M14 38.5H106' stroke-width='.7'/%3E%3Cpath d='M22 40Q50-2 84 12' stroke-width='1.4' stroke-dasharray='.5 4.5'/%3E%3C/g%3E%3C/svg%3E") no-repeat center / contain;
         mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 64'%3E%3Cg fill='none' stroke='%23000' stroke-linecap='round'%3E%3Cpath d='M14 64V30M106 64V30' stroke-width='2.4'/%3E%3Cpath d='M14 31H106' stroke-width='2.6'/%3E%3Cpath d='M14 46H106' stroke-width='1.2'/%3E%3Cpath d='M24 31V46M34 31V46M44 31V46M54 31V46M64 31V46M74 31V46M84 31V46M94 31V46M14 38.5H106' stroke-width='.7'/%3E%3Cpath d='M22 40Q50-2 84 12' stroke-width='1.4' stroke-dasharray='.5 4.5'/%3E%3C/g%3E%3C/svg%3E") no-repeat center / contain;
       }
-      [data-style="vi"] header .vi-net span {
+      header .vi-net span {
         left: 78%;
         top: 22%;
         font-size: 30cqh;
-      }
-      .vi-net {
-        display: none;
       }
       /* pas d'italique sur les émojis */
       .emo {
         font-style: normal;
         display: inline-block;
+      }
+      /* ===== En-tête façon VSVC VI, quel que soit le style : coucher de soleil sur la plage ===== */
+      header .banner {
+        position: absolute;
+        z-index: -2;
+        inset: 0;
+        border-radius: inherit;
+        overflow: hidden;
+        pointer-events: none;
+        background:
+          radial-gradient(60% 90% at 8% 0%, light-dark(rgb(255 46 136 / 0.28), rgb(255 46 136 / 0.35)), transparent 70%),
+          radial-gradient(50% 80% at 100% 10%, light-dark(rgb(255 138 61 / 0.3), rgb(123 47 247 / 0.35)), transparent 70%),
+          linear-gradient(
+            180deg,
+            light-dark(#ffd6e6, #1c0730) 0%,
+            light-dark(#ffcbb0, #4a0f58) 60%,
+            light-dark(#ffe6bf, #a3245f) 100%
+          );
+      }
+      /* soleil qui se couche derrière le filet (style VSVC VI seulement) */
+      [data-style="vi"] header .banner::before {
+        content: "";
+        position: absolute;
+        right: 9%;
+        bottom: -58%;
+        height: 125%;
+        aspect-ratio: 1;
+        border-radius: 50%;
+        background: radial-gradient(circle at 50% 40%, #ffe9a3, #ffbe6b 55%, #ff9466);
+        opacity: 0.8;
+        box-shadow: 0 0 40px 6px rgb(255 170 100 / 0.45);
+      }
+      /* palmier en silhouette au bord droit (style VSVC VI seulement) */
+      [data-style="vi"] header .banner::after {
+        content: "";
+        position: absolute;
+        right: -14px;
+        bottom: 0;
+        height: 105%;
+        aspect-ratio: 200 / 300;
+        background: light-dark(rgb(42 10 58 / 0.2), rgb(18 4 28 / 0.75));
+        -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 300'%3E%3Cg fill='%232a0a3a'%3E%3Cpath d='M102 300c-4-70-10-130-26-190l-8 2c15 60 21 118 24 188z'/%3E%3Cpath d='M72 108c30-30 70-34 104-18-34-4-66 6-92 30zM72 108c-10-40-40-62-76-64 32 10 54 32 66 66zM72 108c40-6 74 10 94 40-26-22-58-32-90-26zM72 108c-34-14-66-6-86 18 28-12 56-12 82-4zM72 108c6-36-8-70-36-90 20 26 28 56 24 90z'/%3E%3C/g%3E%3C/svg%3E") no-repeat center bottom / contain;
+        mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 300'%3E%3Cg fill='%232a0a3a'%3E%3Cpath d='M102 300c-4-70-10-130-26-190l-8 2c15 60 21 118 24 188z'/%3E%3Cpath d='M72 108c30-30 70-34 104-18-34-4-66 6-92 30zM72 108c-10-40-40-62-76-64 32 10 54 32 66 66zM72 108c40-6 74 10 94 40-26-22-58-32-90-26zM72 108c-34-14-66-6-86 18 28-12 56-12 82-4zM72 108c6-36-8-70-36-90 20 26 28 56 24 90z'/%3E%3C/g%3E%3C/svg%3E") no-repeat center bottom / contain;
+      }
+      header .bar {
+        background: none;
+        overflow: visible;
+        cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+        user-select: none;
+        transition: transform 0.25s var(--spring);
+      }
+      header .bar:active {
+        transform: scale(0.98);
+      }
+      header h1 .brand {
+        background: linear-gradient(90deg, light-dark(#d94f7c, #ff7aa2), light-dark(#e8833f, #ffb36b));
+        -webkit-background-clip: text;
+        background-clip: text;
+      }
+      header p {
+        color: light-dark(#7d4569, #e6bcd9);
       }
       /* séparateurs de la liste : pointillés comme une ligne de terrain sur le sable */
       [data-style="vi"] .box li {
