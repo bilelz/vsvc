@@ -560,6 +560,14 @@
         width: 15px;
         height: 15px;
       }
+      /* icône selon le mode : copier (défaut) ou partager */
+      .copy .ic-share,
+      .copy.can-share .ic-copy {
+        display: none;
+      }
+      .copy.can-share .ic-share {
+        display: block;
+      }
       .acts {
         flex: none;
         display: flex;
@@ -601,7 +609,8 @@
         <ul id="list"></ul>
         <div class="box-foot">
           <button class="copy" id="copy" title="Copier le récap (WhatsApp…)">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6.5A2.5 2.5 0 0 1 7.5 4H15"/></svg>
+            <svg class="ic-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6.5A2.5 2.5 0 0 1 7.5 4H15"/></svg>
+            <svg class="ic-share" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4"/><path d="M8 10H6.5A2.5 2.5 0 0 0 4 12.5v6A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5v-6a2.5 2.5 0 0 0-2.5-2.5H16"/></svg>
             <span id="copyTxt">Copier</span>
           </button>
         </div>
@@ -827,8 +836,14 @@
       .md .warn {
         color: var(--orange);
       }
-      .md .copy {
+      .md-links {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
         margin-top: 8px;
+      }
+      .md-links:empty {
+        display: none;
       }
       .day.out {
         opacity: 0.38;
@@ -1230,6 +1245,7 @@
             end: day((ev.end && ev.end.date) || ev.start.date),
             desc: String(ev.description || "").trim(),
             loc: String(ev.location || "").trim(),
+            gcal: ev.htmlLink || "",
           };
         }
 
@@ -1265,6 +1281,7 @@
             poolName: (desc.match(/^Poule [^\n]*/m) || [""])[0].trim(), // « Poule 1 — journée 3 »
             moved: /Match décalé/i.test(desc),
             fsgtDate: (desc.match(/Date FSGT : ([\d/]+)/) || [])[1] || "",
+            gcal: ev.htmlLink || "", // fiche de l'événement dans Google Agenda
           };
         }
 
@@ -1379,7 +1396,7 @@
             b.setAttribute("aria-pressed", on);
             if (on) b.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
           }
-          $("copyTxt").textContent = "Copier";
+          $("copyTxt").textContent = canShare ? "Partager" : "Copier";
           $("copy").classList.remove("done");
           const h = state.team
             ? "#equipe-" + state.team.toLowerCase().replace(/\s+/g, "-")
@@ -1464,14 +1481,33 @@
           ta.remove();
           return ok;
         }
-        $("copy").onclick = async () => {
+        // Partager (fenêtre de partage du téléphone) si possible, sinon Copier
+        const canShare = typeof navigator.share === "function";
+        if (canShare) {
+          $("copy").title = "Partager le récap (WhatsApp, Messages…)";
+          $("copy").classList.add("can-share");
+        }
+        // texte + lien vers la vue affichée (semaine, jour ou équipe)
+        const message = () => shareText + "\n\n👉 " + location.href;
+        async function copyText(text) {
           try {
-            await navigator.clipboard.writeText(shareText);
-            $("copyTxt").textContent = "Copié";
-            $("copy").classList.add("done");
-            return;
-          } catch (e) {}
-          const ok = copyOld(shareText);
+            await navigator.clipboard.writeText(text);
+            return true;
+          } catch (e) {
+            return copyOld(text);
+          }
+        }
+        $("copy").onclick = async () => {
+          const text = message();
+          if (canShare) {
+            try {
+              await navigator.share({ text });
+              return;
+            } catch (e) {
+              if (e.name === "AbortError") return; // partage annulé
+            }
+          }
+          const ok = await copyText(text);
           $("copyTxt").textContent = ok ? "Copié" : "Copie impossible";
           $("copy").classList.toggle("done", ok);
         };
@@ -1568,6 +1604,22 @@
         const hm = (d) => pad(d.getHours()) + "h" + pad(d.getMinutes());
         const cap = (t) => t[0].toUpperCase() + t.slice(1);
         const SHORT = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+        // rangée de petits liens externes (ignorés s'ils sont vides)
+        function links(items) {
+          const row = document.createElement("div");
+          row.className = "md-links";
+          for (const [label, href] of items) {
+            if (!href) continue;
+            const l = document.createElement("a");
+            l.className = "copy";
+            l.href = href;
+            l.target = "_blank";
+            l.rel = "noopener noreferrer";
+            l.textContent = label;
+            row.append(l);
+          }
+          return row;
+        }
         function openDetail(day, list) {
           const dlg = $("mDetail");
           const body = $("mdBody");
@@ -1597,21 +1649,19 @@
               );
               if (m.loc) a.append(p("mu", "📍 " + m.loc));
               if (m.desc) a.append(p("mu", m.desc));
+              a.append(links([["Google Agenda ↗", m.gcal]]));
             } else {
               t.textContent = icon(m) + " " + m.title;
               a.append(t, p("", (m.home ? "Domicile" : "Extérieur") + " · " + hm(m.start) + (m.end ? " – " + hm(m.end) : "")));
               if (m.loc) a.append(p("mu", "📍 " + m.loc));
               if (m.poolName) a.append(p("mu", m.poolName));
               if (m.moved) a.append(p("warn", "⚠️ Match décalé" + (m.fsgtDate ? " · date FSGT : " + m.fsgtDate : "")));
-              if (m.pool) {
-                const l = document.createElement("a");
-                l.className = "copy";
-                l.href = "https://www.volleyfsgtidf.org/calendriers.php?g=" + m.pool;
-                l.target = "_blank";
-                l.rel = "noopener noreferrer";
-                l.textContent = "Poule FSGT ↗";
-                a.append(l);
-              }
+              a.append(
+                links([
+                  ["Poule FSGT ↗", m.pool && "https://www.volleyfsgtidf.org/calendriers.php?g=" + m.pool],
+                  ["Google Agenda ↗", m.gcal],
+                ]),
+              );
             }
             body.append(a);
           }
