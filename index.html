@@ -827,6 +827,30 @@
       #mdTitle:focus {
         outline: none;
       }
+      .legal-btn {
+        margin-top: 6px;
+        padding: 4px 2px;
+        border: 0;
+        background: none;
+        font: inherit;
+        color: inherit;
+        text-decoration: underline;
+        text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+        text-underline-offset: 3px;
+        cursor: pointer;
+      }
+      .legal-btn:hover {
+        color: var(--ink);
+      }
+      #lgTitle:focus {
+        outline: none;
+      }
+      #mLegal .md p {
+        margin: 0 0 8px;
+      }
+      #mLegal .md a {
+        color: inherit;
+      }
       .md-x:hover {
         color: var(--ink);
       }
@@ -1116,12 +1140,61 @@
       </div>
       <div id="mdBody"></div>
     </dialog>
+    <dialog class="sheet" id="mLegal" aria-labelledby="lgTitle">
+      <div class="md-head">
+        <strong id="lgTitle" tabindex="-1" autofocus>Mentions légales</strong>
+        <button class="md-x" id="lgClose" aria-label="Fermer">✕</button>
+      </div>
+      <div class="md">
+        <h4>Éditeur</h4>
+        <p>
+          Site non officiel, édité à titre non professionnel par un membre du VSVC. Conformément à
+          l'article 6-III-2 de la loi pour la confiance dans l'économie numérique (LCEN), l'éditeur
+          a choisi de rester anonyme&nbsp;: son identité est connue de l'hébergeur.
+        </p>
+        <h4>Hébergeur</h4>
+        <p>
+          GitHub, Inc. (GitHub Pages), 88 Colin P Kelly Jr Street, San Francisco, CA 94107,
+          États-Unis —
+          <a href="https://github.com" target="_blank" rel="noopener noreferrer">github.com</a>
+        </p>
+        <h4>Contenu</h4>
+        <p>
+          Les matchs proviennent des calendriers publics de la
+          <a href="https://www.volleyfsgtidf.org/" target="_blank" rel="noopener noreferrer">FSGT Île-de-France</a>.
+          En cas de doute, ces calendriers font foi.
+        </p>
+      </div>
+      <div class="md">
+        <h4>Confidentialité</h4>
+        <p>Aucun cookie, aucune mesure d'audience, aucune publicité, aucun formulaire.</p>
+        <p>
+          Votre choix de thème est enregistré uniquement dans votre navigateur&nbsp;; la liste des matchs
+          y est gardée 5 minutes pour éviter de la recharger.
+        </p>
+        <p>
+          Pour afficher les matchs, votre navigateur interroge l'agenda public via l'API de Google
+          (Google LLC, États-Unis), qui reçoit à cette occasion votre adresse IP —
+          <a href="https://policies.google.com/privacy?hl=fr" target="_blank" rel="noopener noreferrer">politique de confidentialité de Google</a>.
+        </p>
+        <p>
+          L'hébergeur conserve des journaux techniques, dont votre adresse IP, pour la sécurité du
+          service —
+          <a href="https://docs.github.com/fr/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener noreferrer">déclaration de confidentialité de GitHub</a>.
+        </p>
+        <p>
+          Le site ne conserve aucune donnée vous concernant. Vous pouvez adresser une réclamation à la
+          <a href="https://www.cnil.fr/fr/plaintes" target="_blank" rel="noopener noreferrer">CNIL</a>.
+        </p>
+      </div>
+    </dialog>
     <footer>
       Calendrier synchronisé depuis
       <a href="https://www.volleyfsgtidf.org/" target="_blank" rel="noopener noreferrer"
         >volleyfsgtidf.org</a
       >
       · décalages gérés par les capitaines
+      <br /><button class="legal-btn" id="legalBtn" aria-haspopup="dialog">Mentions légales · Confidentialité</button>
       <div class="prefs">
         <div class="style-pick" role="group" aria-label="Style du site">
           <button data-s="vi" aria-pressed="true">🌴 VSVC VI</button
@@ -1687,10 +1760,13 @@
           dlg.showModal();
         }
         $("mdClose").onclick = () => $("mDetail").close();
+        $("legalBtn").onclick = () => $("mLegal").showModal();
+        $("lgClose").onclick = () => $("mLegal").close();
         // clic sur le fond assombri = fermer
-        $("mDetail").addEventListener("click", (e) => {
-          if (e.target === e.currentTarget) e.currentTarget.close();
-        });
+        for (const d of [$("mDetail"), $("mLegal")])
+          d.addEventListener("click", (e) => {
+            if (e.target === e.currentTarget) e.currentTarget.close();
+          });
         // le mois suit la semaine affichée (sauf vue équipe)
         function syncCal() {
           let ref;
