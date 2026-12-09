@@ -438,11 +438,11 @@
       }
     </style>
     <header>
-      <div class="bar glass" role="button" tabindex="0" aria-label="Changer de style : Classique ou VSVC VI">
+      <div class="bar glass" role="button" tabindex="0" aria-label="Retour à cette semaine et mise à jour des matchs" title="Cette semaine · mettre à jour">
         <div class="banner" aria-hidden="true"></div>
         <div>
           <h1><span class="emo">🏐</span> <span class="brand">VSVC</span></h1>
-          <p>FSGT · VB 93 · saison 2026/27</p>
+          <p>VolleyBall Sport Vaujours Coubron</p>
         </div>
         <span class="vi-net" aria-hidden="true"><span>🏐</span></span>
       </div>
@@ -1337,16 +1337,6 @@
         // un clic n'importe où sur le sélecteur bascule de l'un à l'autre
         const flip = () => setStyle(root.dataset.style ? "" : "vi");
         document.querySelector(".style-pick").onclick = flip;
-        // clic sur l'en-tête : même bascule (petit secret pour les curieux)
-        const bar = document.querySelector("header .bar");
-        bar.title = "Changer de style";
-        bar.onclick = flip;
-        bar.onkeydown = (e) => {
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            flip();
-          }
-        };
         setStyle(root.dataset.style || "");
       }
     </script>
@@ -1380,9 +1370,9 @@
           shareText = "";
 
         /* ===== Données ===== */
-        async function loadEvents() {
+        async function loadEvents(fresh) {
           const key = "vsvc-events";
-          try {
+          if (!fresh) try {
             const c = JSON.parse(sessionStorage.getItem(key) || "null");
             if (c && Date.now() - c.at < CONFIG.CACHE_MIN * 60e3)
               return c.items;
@@ -1906,12 +1896,20 @@
           }
         });
 
-        /* ===== Démarrage ===== */
-        (async () => {
+        /* ===== Démarrage (et rechargement depuis l'en-tête) ===== */
+        let loading = false;
+        async function boot(fresh) {
+          if (loading) return;
+          loading = true;
+          $("box").classList.add("wait");
+          const bar = document.querySelector("header .bar");
+          bar.classList.add("busy");
+          const minSpin = new Promise((r) => setTimeout(r, fresh ? 700 : 0));
           try {
             if (CONFIG.API_KEY.startsWith("COLLER"))
               throw new Error("Clé API manquante dans CONFIG.API_KEY");
-            const raw = await loadEvents();
+            const raw = await loadEvents(fresh);
+            await minSpin; // laisse le temps de voir le ballon tourner
             others = raw.map(toOther).filter(Boolean);
             events = raw
               .map(toMatch)
@@ -1944,10 +1942,12 @@
               $("team").append(b);
             }
             fade();
-            readHash();
+            if (fresh) state = { w: 0, d: false, team: "" };
+            else readHash();
             render();
           } catch (e) {
             $("title").textContent = "Impossible de charger les matchs";
+            $("list").textContent = "";
             const li = document.createElement("li");
             li.className = "err";
             li.style.display = "block";
@@ -1956,7 +1956,21 @@
             console.error(e);
           }
           $("box").classList.remove("wait");
-        })();
+          bar.classList.remove("busy");
+          loading = false;
+        }
+        boot(false);
+        // clic sur l'en-tête : retour à « cette semaine » et matchs relus chez Google
+        {
+          const bar = document.querySelector("header .bar");
+          bar.onclick = () => boot(true);
+          bar.onkeydown = (e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              boot(true);
+            }
+          };
+        }
         window.addEventListener("hashchange", () => {
           readHash();
           render();
@@ -2017,6 +2031,25 @@
         left: 78%;
         top: 22%;
         font-size: 30cqh;
+      }
+      /* pendant le rechargement : le ballon tourne */
+      header .bar.busy .vi-net span {
+        animation: spin 0.7s linear infinite;
+      }
+      @keyframes spin {
+        to {
+          transform: translate(-50%, -50%) rotate(340deg);
+        }
+      }
+      /* petits téléphones : filet plus petit pour laisser la place au nom du club */
+      @media (max-width: 400px) {
+        header .vi-net {
+          height: 45%;
+          right: 14px;
+        }
+        header p {
+          font-size: 14px;
+        }
       }
       /* pas d'italique sur les émojis */
       .emo {
