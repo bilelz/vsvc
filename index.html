@@ -248,18 +248,20 @@
         --sky: linear-gradient(180deg, #ffd0e1 0%, #ffc1a6 45%, #ffe3b8 100%);
         --sun-o: 0.9;
         --palm-o: 0.2;
+        --sand: linear-gradient(180deg, #ffdca6, #f2b46e);
       }
       :root[data-style="vi"][data-theme="dark"] {
         --sky: linear-gradient(180deg, #12051f 0%, #2a0a45 40%, #6a1260 72%, #ff4f7e 100%);
         --sun-o: 0.75;
         --palm-o: 0.75;
+        --sand: linear-gradient(180deg, #4a1446, #22082e);
       }
       @media (prefers-color-scheme: dark) {
         :root[data-style="vi"]:not([data-theme="light"]) {
           --sky: linear-gradient(180deg, #12051f 0%, #2a0a45 40%, #6a1260 72%, #ff4f7e 100%);
           --sun-o: 0.75;
           --palm-o: 0.75;
-        --palm-o: 0.75;
+          --sand: linear-gradient(180deg, #4a1446, #22082e);
         }
       }
       [data-style="vi"] body {
@@ -267,6 +269,7 @@
       }
       /* néons flous */
       [data-style="vi"] body::before {
+        z-index: -3;
         background:
           radial-gradient(36vmax 36vmax at 10% 12%, rgb(255 46 136 / 0.55), transparent 70%),
           radial-gradient(34vmax 34vmax at 92% 22%, rgb(255 138 61 / 0.5), transparent 70%),
@@ -278,6 +281,7 @@
         content: "";
         position: fixed;
         z-index: -1;
+        z-index: -2; /* derrière le sable et les palmiers */
         right: 6vw;
         bottom: -12vmin;
         width: 48vmin;
@@ -291,7 +295,8 @@
         pointer-events: none;
       }
       /* palmiers en silhouette */
-      .palms {
+      .palms,
+      .beach {
         display: none;
       }
       [data-style="vi"] .palms {
@@ -308,6 +313,57 @@
             no-repeat right -2vmin bottom / auto 78%;
         opacity: var(--palm-o);
       }
+      /* beach-volley : dune de sable, filet et ballon en vol */
+      [data-style="vi"] .beach {
+        display: block;
+        position: fixed;
+        z-index: -1;
+        inset: auto 0 0 0;
+        height: 46vmin;
+        pointer-events: none;
+      }
+      [data-style="vi"] .beach::before {
+        content: "";
+        position: absolute;
+        left: -10%;
+        right: -10%;
+        bottom: 0;
+        height: 10vmin;
+        border-radius: 50% 50% 0 0 / 100% 100% 0 0;
+        background: var(--sand);
+        box-shadow: 0 -1px 0 rgb(255 255 255 / 0.35) inset;
+      }
+      [data-style="vi"] .beach .net {
+        position: absolute;
+        left: 50%;
+        bottom: 7vmin;
+        width: min(62vmin, 440px);
+        aspect-ratio: 200 / 120;
+        transform: translateX(-50%);
+        container-type: size;
+      }
+      [data-style="vi"] .beach .net::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        opacity: max(var(--palm-o), 0.32);
+        background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 120'%3E%3Cdefs%3E%3Cpattern id='m' width='6' height='6' patternUnits='userSpaceOnUse'%3E%3Cpath d='M6 0H0V6' fill='none' stroke='%232a0a3a' stroke-width='.8'/%3E%3C/pattern%3E%3C/defs%3E%3Cg fill='%232a0a3a'%3E%3Crect x='22' y='48' width='3' height='72'/%3E%3Crect x='175' y='48' width='3' height='72'/%3E%3Crect x='24' y='50' width='152' height='4'/%3E%3Crect x='24' y='74' width='152' height='2'/%3E%3C/g%3E%3Crect x='24' y='54' width='152' height='20' fill='url(%23m)'/%3E%3Cpath d='M44 70Q92-8 136 22' fill='none' stroke='%232a0a3a' stroke-width='1.6' stroke-linecap='round' stroke-dasharray='1 5'/%3E%3C/svg%3E")
+          no-repeat center / contain;
+      }
+      /* le ballon : l'émoji, en couleur */
+      [data-style="vi"] .beach .net span,
+      [data-style="vi"] header .vi-net span {
+        position: absolute;
+        line-height: 1;
+        font-style: normal;
+        transform: translate(-50%, -50%) rotate(-20deg);
+        filter: drop-shadow(0 2px 4px rgb(0 0 0 / 0.25));
+      }
+      [data-style="vi"] .beach .net span {
+        left: 73%;
+        top: 22%;
+        font-size: 17cqh;
+      }
       /* titres : italique, capitales, dégradé néon */
       [data-style="vi"] h1,
       [data-style="vi"] h2,
@@ -319,7 +375,7 @@
       [data-style="vi"] header h1 {
         font-size: clamp(32px, 7vw, 50px);
       }
-      [data-style="vi"] header h1 span {
+      [data-style="vi"] header h1 .brand {
         background: linear-gradient(90deg, #ff2e88, #ff8a3d 55%, #ffd166);
         -webkit-background-clip: text;
         background-clip: text;
@@ -344,6 +400,7 @@
   </head>
   <body>
     <div class="palms" aria-hidden="true"></div>
+    <div class="beach" aria-hidden="true"><div class="net"><span>🏐</span></div></div>
     <style>
       header {
         max-width: 760px;
@@ -362,7 +419,10 @@
       header h1 {
         font-size: clamp(30px, 6vw, 44px);
       }
-      header h1 span {
+      header h1 .brand {
+        /* place pour la pente de l'italique : le dégradé est découpé sur la boîte du texte */
+        padding-right: 0.15em;
+        margin-right: -0.15em;
         background: linear-gradient(90deg, var(--court), var(--orange));
         -webkit-background-clip: text;
         background-clip: text;
@@ -377,9 +437,10 @@
     <header>
       <div class="bar glass">
         <div>
-          <h1>🏐 Matchs <span>VSVC</span></h1>
+          <h1><span class="emo">🏐</span> Matchs <span class="brand">VSVC</span></h1>
           <p>FSGT · VB 93 · saison 2026/27</p>
         </div>
+        <span class="vi-net" aria-hidden="true"><span>🏐</span></span>
       </div>
     </header>
 
@@ -1024,9 +1085,10 @@
         display: inline-flex;
         height: 36px;
         padding: 3px;
-        border: 1px solid var(--edge);
+        border: 1px solid color-mix(in srgb, var(--ink) 18%, transparent);
         border-radius: 999px;
-        background: var(--glass);
+        /* rail un peu plus sombre que la page : le choix actif s'en détache */
+        background: color-mix(in srgb, var(--ink) 8%, transparent);
         -webkit-backdrop-filter: var(--blur);
         backdrop-filter: var(--blur);
       }
@@ -1043,9 +1105,11 @@
         -webkit-tap-highlight-color: transparent;
       }
       .style-pick button[aria-pressed="true"] {
-        background: var(--glass-hi);
-        color: var(--ink);
-        box-shadow: inset 0 1px 0 var(--rim);
+        background: var(--court-solid);
+        color: #fff;
+        box-shadow:
+          inset 0 1px 0 rgb(255 255 255 / 0.3),
+          0 2px 6px -1px rgb(0 0 0 / 0.25);
       }
       [data-style="vi"] .style-pick button[data-s="vi"][aria-pressed="true"] {
         background: linear-gradient(90deg, #ff2e88, #ff8a3d);
@@ -1432,7 +1496,12 @@
 
         function render() {
           const s = selection();
-          $("title").textContent = "🏐 " + s.head;
+          {
+            const emo = document.createElement("span");
+            emo.className = "emo";
+            emo.textContent = "🏐";
+            $("title").replaceChildren(emo, " " + s.head);
+          }
           const ul = $("list");
           ul.textContent = "";
           if (!s.list.length) {
@@ -1862,5 +1931,80 @@
         });
       }
     </script>
+    <style>
+      /* ===== VSVC VI : clins d'œil au beach-volley ===== */
+      /* bande de sable ondulée au pied des cartes */
+      [data-style="vi"] header .bar,
+      [data-style="vi"] .box {
+        position: relative;
+        isolation: isolate;
+      }
+      [data-style="vi"] header .bar::after,
+      [data-style="vi"] .box::after {
+        content: "";
+        position: absolute;
+        z-index: -1;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 16px;
+        border-radius: 0 0 26px 26px;
+        /* sable doré le jour, éclairé par le couchant la nuit */
+        background: linear-gradient(
+          180deg,
+          light-dark(#ffdca6, rgb(255 138 61 / 0.55)),
+          light-dark(#f2b46e, rgb(255 46 136 / 0.45))
+        );
+        opacity: 0.6;
+        -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 14' preserveAspectRatio='none'%3E%3Cpath d='M0 7C20 1 40 1 60 6S100 12 120 6V14H0Z'/%3E%3C/svg%3E") repeat-x left bottom / 120px 100%;
+        mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 14' preserveAspectRatio='none'%3E%3Cpath d='M0 7C20 1 40 1 60 6S100 12 120 6V14H0Z'/%3E%3C/svg%3E") repeat-x left bottom / 120px 100%;
+        pointer-events: none;
+      }
+      /* petit filet et ballon en vol dans l'en-tête */
+      [data-style="vi"] header .vi-net {
+        display: block;
+        position: absolute;
+        z-index: -1;
+        right: 18px;
+        bottom: 6px;
+        height: 62%;
+        aspect-ratio: 120 / 64;
+        container-type: size;
+        pointer-events: none;
+      }
+      [data-style="vi"] header .vi-net::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: var(--court);
+        opacity: 0.4;
+        -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 64'%3E%3Cg fill='none' stroke='%23000' stroke-linecap='round'%3E%3Cpath d='M14 64V30M106 64V30' stroke-width='2.4'/%3E%3Cpath d='M14 31H106' stroke-width='2.6'/%3E%3Cpath d='M14 46H106' stroke-width='1.2'/%3E%3Cpath d='M24 31V46M34 31V46M44 31V46M54 31V46M64 31V46M74 31V46M84 31V46M94 31V46M14 38.5H106' stroke-width='.7'/%3E%3Cpath d='M22 40Q50-2 84 12' stroke-width='1.4' stroke-dasharray='.5 4.5'/%3E%3C/g%3E%3C/svg%3E") no-repeat center / contain;
+        mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 64'%3E%3Cg fill='none' stroke='%23000' stroke-linecap='round'%3E%3Cpath d='M14 64V30M106 64V30' stroke-width='2.4'/%3E%3Cpath d='M14 31H106' stroke-width='2.6'/%3E%3Cpath d='M14 46H106' stroke-width='1.2'/%3E%3Cpath d='M24 31V46M34 31V46M44 31V46M54 31V46M64 31V46M74 31V46M84 31V46M94 31V46M14 38.5H106' stroke-width='.7'/%3E%3Cpath d='M22 40Q50-2 84 12' stroke-width='1.4' stroke-dasharray='.5 4.5'/%3E%3C/g%3E%3C/svg%3E") no-repeat center / contain;
+      }
+      [data-style="vi"] header .vi-net span {
+        left: 78%;
+        top: 22%;
+        font-size: 30cqh;
+      }
+      .vi-net {
+        display: none;
+      }
+      /* pas d'italique sur les émojis */
+      .emo {
+        font-style: normal;
+        display: inline-block;
+      }
+      /* séparateurs de la liste : pointillés comme une ligne de terrain sur le sable */
+      [data-style="vi"] .box li {
+        border-top-style: dashed;
+      }
+      [data-style="vi"] .box li:first-child {
+        border-top: 0;
+      }
+      /* grande marge en bas de page (tous les styles ; en VSVC VI, on y voit la plage) */
+      footer {
+        padding-bottom: calc(40vmin + env(safe-area-inset-bottom));
+      }
+    </style>
   </body>
 </html>
