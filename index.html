@@ -1591,13 +1591,8 @@
           }
           $("copyTxt").textContent = canShare ? "Partager" : "Copier";
           $("copy").classList.remove("done");
-          const h = state.team
-            ? "#equipe-" + state.team.toLowerCase().replace(/\s+/g, "-")
-            : state.d
-              ? "#aujourdhui"
-              : state.w
-                ? "#semaine" + (state.w > 0 ? "+" : "") + state.w
-                : "";
+          // l'adresse ne retient que l'équipe (« VSVC 1 » → #1, « VSVC A » → #a), pas la semaine ni « aujourd'hui »
+          const h = state.team ? "#" + state.team.replace(/^VSVC\s+/i, "").toLowerCase() : "";
           history.replaceState(
             null,
             "",
@@ -1612,8 +1607,9 @@
           if (h === "aujourdhui") state.d = true;
           else if (/^semaine[+-]\d+$/.test(h))
             state.w = parseInt(h.slice(7), 10);
-          else if (h.startsWith("equipe-")) {
-            const want = h.slice(7).replace(/-/g, " ");
+          else if (h) {
+            // #1, #a (et les anciens liens #equipe-vsvc-1)
+            const want = "vsvc " + h.replace(/^equipe-vsvc-/, "").replace(/-/g, " ");
             state.team =
               [...teamLabels.keys()]
                 .find((v) => v && v.toLowerCase() === want) || "";

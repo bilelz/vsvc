@@ -1,6 +1,6 @@
 # Matchs VSVC
 
-Site statique des matchs des équipes VSVC (FSGT, VB 93), hébergé sur GitHub Pages.
+Site statique des matchs des équipes VSVC (VolleyBall Sport Vaujours Coubron, FSGT, VB 93), en ligne sur **[vsvc.fr](https://vsvc.fr/)**, hébergé sur GitHub Pages.
 
 - `index.html` : le site. Il lit l'agenda Google public via l'API Google Calendar v3 (clé API, pas d'OAuth).
 - `apps-script/` : la synchro FSGT → Google Agenda (Google Apps Script), lancée à la main une fois par phase.
@@ -12,7 +12,7 @@ Site statique des matchs des équipes VSVC (FSGT, VB 93), hébergé sur GitHub P
 3. **API et services › Identifiants › Créer des identifiants › Clé API**.
 4. Modifier la clé :
    - **Restrictions relatives aux applications** : *Sites Web (référents HTTP)*, ajouter
-     `https://<utilisateur>.github.io/*` (et votre domaine perso s'il y en a un, ex. `https://volley.mondomaine.fr/*`).
+     `https://vsvc.fr/*` et `https://www.vsvc.fr/*` (plus `http://localhost/*` pour tester en local).
    - **Restrictions relatives aux API** : *Google Calendar API* uniquement.
 5. Coller la clé dans `index.html` → `CONFIG.API_KEY`.
 
@@ -20,14 +20,30 @@ La clé est visible dans le code source, c'est normal : restreinte à votre doma
 
 L'agenda doit être public : Google Agenda › Paramètres de l'agenda › *Autorisations d'accès* › **Rendre disponible publiquement** (afficher tous les détails).
 
-## 2. GitHub Pages
+## 2. GitHub Pages et domaine vsvc.fr
 
-1. Créer un dépôt (ex. `vsvc-matchs`), y pousser `index.html` à la racine.
-2. **Settings › Pages** → *Deploy from a branch* → `main` / `/ (root)`.
-3. Le site est en ligne sur `https://<utilisateur>.github.io/vsvc-matchs/`.
+1. **Settings › Pages** → *Deploy from a branch* → `main` / `/ (root)`.
+2. **Custom domain** : `vsvc.fr` (c'est ce qui crée le fichier `CNAME` du dépôt), puis cocher **Enforce HTTPS**.
+   L'ancienne adresse `bilelz.github.io/vsvc` redirige vers https://vsvc.fr/.
 
-Domaine perso (optionnel) : **Settings › Pages › Custom domain** `volley.mondomaine.fr`, puis chez votre registrar un enregistrement
-`CNAME volley → <utilisateur>.github.io`. Cocher *Enforce HTTPS*. Penser à ajouter ce domaine dans les référents de la clé API.
+Zone DNS chez OVH (domaine acheté chez OVH) :
+
+```
+@    IN A     185.199.108.153
+@    IN A     185.199.109.153
+@    IN A     185.199.110.153
+@    IN A     185.199.111.153
+@    IN AAAA  2606:50c0:8000::153
+@    IN AAAA  2606:50c0:8001::153
+@    IN AAAA  2606:50c0:8002::153
+@    IN AAAA  2606:50c0:8003::153
+www  IN CNAME bilelz.github.io.
+```
+
+Pas de redirection web OVH sur le domaine. Le certificat HTTPS (Let's Encrypt) est géré et renouvelé par GitHub.
+
+L'image de partage (`og-vi.jpg`) et l'adresse de la page sont écrites en dur dans les balises `og:` / `twitter:` de `index.html` :
+à changer si le domaine change. WhatsApp garde les aperçus en cache par lien : pour tester une nouvelle image, partager `https://vsvc.fr/?v=2`.
 
 ## 3. Synchro FSGT (Apps Script)
 
@@ -42,8 +58,6 @@ La partie page web (`doGet`) a été retirée : **supprimez l'ancien déploiemen
 
 ## Liens utiles du site
 
-- `#aujourdhui` : matchs du jour
-- `#semaine+1`, `#semaine-1` : semaine suivante / précédente
-- `#equipe-vsvc-1` : prochains matchs d'une équipe
+- https://vsvc.fr/#1, https://vsvc.fr/#a : prochains matchs d'une équipe (VSVC 1, VSVC A…)
 
 Flèches ← → du clavier : semaine précédente / suivante.
