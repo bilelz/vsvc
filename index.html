@@ -594,21 +594,80 @@
       button.day:active {
         transform: scale(0.95);
       }
-      .day.sel,
-      .day.sel:hover {
-        border-color: var(--court);
+      .day.off {
+        background-image: repeating-linear-gradient(
+          135deg,
+          color-mix(in srgb, var(--mute) 10%, transparent) 0 6px,
+          transparent 6px 12px
+        );
+      }
+      .ev.info {
+        --c: var(--mute);
+        font-weight: 500;
+      }
+      /* Ligne de la liste du haut : ouvre la fiche */
+      .box li.pick {
+        margin: 0 -8px;
+        padding-left: 8px;
+        padding-right: 8px;
+        border-radius: 10px;
+        cursor: pointer;
+        transition: background-color 0.2s;
+      }
+      .box li.pick:hover {
         background: var(--glass-hi);
       }
-      .mdetail {
-        margin-top: 12px;
-        padding: 14px 16px;
+      /* Fiche en modale : centrée sur ordinateur, panneau du bas sur mobile */
+      html:has(dialog[open]) {
+        overflow: hidden;
+      }
+      .sheet {
+        width: min(440px, calc(100% - 32px));
+        max-height: min(80vh, 640px);
+        padding: 16px 18px 18px;
         border: 1px solid var(--edge);
-        border-radius: 18px;
-        background: var(--glass-hi);
-        box-shadow: inset 0 1px 0 var(--rim);
+        border-radius: 26px;
+        background:
+          linear-gradient(160deg, var(--sheen), transparent 45%),
+          light-dark(rgb(255 255 255 / 0.86), rgb(24 32 56 / 0.88));
+        -webkit-backdrop-filter: var(--blur);
+        backdrop-filter: var(--blur);
+        box-shadow:
+          inset 0 1px 0 var(--rim),
+          0 30px 80px -20px rgb(0 0 0 / 0.45);
+        color: var(--ink);
+        overflow: auto;
       }
-      .mdetail[hidden] {
-        display: none;
+      .sheet::backdrop {
+        background: rgb(10 15 30 / 0.35);
+        -webkit-backdrop-filter: blur(4px);
+        backdrop-filter: blur(4px);
+      }
+      .sheet[open] {
+        animation: pop 0.28s var(--spring);
+      }
+      @keyframes pop {
+        from {
+          opacity: 0;
+          transform: scale(0.94);
+        }
+      }
+      @media (max-width: 600px) {
+        .sheet {
+          width: 100%;
+          max-width: none;
+          margin: auto 0 0;
+          padding-bottom: max(18px, env(safe-area-inset-bottom));
+          border-radius: 26px 26px 0 0;
+        }
+        .sheet[open] {
+          animation: up 0.32s cubic-bezier(0.2, 0.9, 0.3, 1);
+        }
+        @keyframes up {
+          from {
+            transform: translateY(100%);
+          }
+        }
       }
       .md-head {
         display: flex;
@@ -625,6 +684,9 @@
         color: var(--mute);
         cursor: pointer;
       }
+      #mdTitle:focus {
+        outline: none;
+      }
       .md-x:hover {
         color: var(--ink);
       }
@@ -632,7 +694,7 @@
         padding: 10px 0 4px;
         border-top: 1px solid var(--edge);
       }
-      .md-head + .md {
+      #mdBody .md:first-child {
         border-top: 0;
       }
       .md h4 {
@@ -859,10 +921,16 @@
           <button id="mNext" aria-label="Mois suivant">›</button>
         </div>
         <div class="mgrid" id="mGrid"></div>
-        <div class="mdetail" id="mDetail" aria-live="polite" hidden></div>
         <div class="legend"><span>🏠 Domicile</span><span>✈️ Extérieur</span></div>
       </div>
     </section>
+    <dialog class="sheet" id="mDetail" aria-labelledby="mdTitle">
+      <div class="md-head">
+        <strong id="mdTitle" tabindex="-1" autofocus></strong>
+        <button class="md-x" id="mdClose" aria-label="Fermer">✕</button>
+      </div>
+      <div id="mdBody"></div>
+    </dialog>
     <footer>
       Calendrier synchronisé depuis
       <a href="https://www.volleyfsgtidf.org/" target="_blank" rel="noopener noreferrer"
@@ -931,6 +999,7 @@
             .replace(/[̀-ͯ]/g, "");
 
         let events = [],
+          others = [], // événements « journée entière » : vacances, gymnase fermé…
           state = { w: 0, d: false, team: "" },
           teamLabels = new Map(),
           shareText = "";
@@ -972,6 +1041,25 @@
             );
           } catch (e) {}
           return items;
+        }
+
+        // Événement « journée entière » (fin exclusive, comme dans Google Agenda)
+        function toOther(ev) {
+          if (!ev.start || !ev.start.date || ev.status === "cancelled") return null;
+          const day = (s) => {
+            const [y, m, d] = s.split("-").map(Number);
+            return new Date(y, m - 1, d);
+          };
+          const title = String(ev.summary || "").trim() || "Événement";
+          return {
+            info: true,
+            title,
+            emoji: /vacances|congés/i.test(title) ? "🏖️" : /ferm/i.test(title) ? "🚫" : "📌",
+            start: day(ev.start.date),
+            end: day((ev.end && ev.end.date) || ev.start.date),
+            desc: String(ev.description || "").trim(),
+            loc: String(ev.location || "").trim(),
+          };
         }
 
         function toMatch(ev) {
@@ -1081,6 +1169,17 @@
               t.append(a);
             }
             li.append(d, i, t);
+            li.className = "pick";
+            li.tabIndex = 0;
+            li.setAttribute("role", "button");
+            li.setAttribute("aria-haspopup", "dialog");
+            li.onclick = () => openDetail(m.start, [m]);
+            li.onkeydown = (e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                openDetail(m.start, [m]);
+              }
+            };
             ul.append(li);
           }
           // Classement : poule du prochain match de l'équipe, sinon de son dernier match
@@ -1224,14 +1323,12 @@
           const t = (m.raw.match(/\bVSVC\s+[\w-]+/i) || [m.title])[0];
           return t.toUpperCase().replace(/\s+/, " ");
         };
-        let selDay = null; // jour ouvert dans la fiche (AAAA-MM-JJ)
         let calM = new Date();
         calM.setDate(1);
 
         function drawCal() {
           const grid = $("mGrid");
           grid.textContent = "";
-          const seen = new Set();
           $("mTitle").textContent = MOIS.format(calM);
           for (const w of ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"]) {
             const h = document.createElement("div");
@@ -1239,12 +1336,12 @@
             h.textContent = innerWidth <= 600 ? w[0] : w;
             grid.append(h);
           }
-          // matchs par jour (toutes les équipes : vue d'ensemble)
+          // tout l'agenda par jour : matchs (toutes équipes) + événements « journée entière »
           const byDay = new Map();
-          for (const m of events) {
-            const k = ymd(m.start);
-            byDay.set(k, [...(byDay.get(k) || []), m]);
-          }
+          const add = (k, x) => byDay.set(k, [...(byDay.get(k) || []), x]);
+          for (const o of others)
+            for (let d = new Date(o.start); d < o.end; d.setDate(d.getDate() + 1)) add(ymd(d), o);
+          for (const m of events) add(ymd(m.start), m);
           // semaine affichée dans l'encart, surlignée
           const wkFrom = !state.team && !state.d ? mondayOf(state.w) : null;
           const today = ymd(new Date());
@@ -1253,18 +1350,24 @@
           for (let d = new Date(first); d <= last || d.getDay() !== 1; d.setDate(d.getDate() + 1)) {
             const k = ymd(d);
             const list = byDay.get(k) || [];
-            seen.add(k);
-            // seuls les jours avec des matchs sont cliquables
+            const nMatch = list.filter((x) => !x.info).length;
+            // seuls les jours avec quelque chose sont cliquables
             const b = document.createElement(list.length ? "button" : "div");
             b.className = "day";
-            if (k === selDay) b.classList.add("sel");
             if (d.getMonth() !== calM.getMonth()) b.classList.add("out");
             if (k === today) b.classList.add("today");
+            if (list.some((x) => x.info)) b.classList.add("off");
             if (wkFrom && d >= wkFrom && d - wkFrom < 7 * DAY) b.classList.add("wk");
             if (state.d && k === today) b.classList.add("wk");
             b.setAttribute(
               "aria-label",
-              LONG.format(d) + (list.length ? ` : ${list.length} match${list.length > 1 ? "s" : ""}` : ""),
+              [
+                LONG.format(d),
+                nMatch ? `${nMatch} match${nMatch > 1 ? "s" : ""}` : "",
+                ...list.filter((x) => x.info).map((x) => x.title),
+              ]
+                .filter(Boolean)
+                .join(" : "),
             );
             const n = document.createElement("span");
             n.className = "n";
@@ -1273,51 +1376,32 @@
             evs.className = "evs";
             for (const m of list) {
               const e = document.createElement("span");
-              e.className = "ev " + (m.cancelled ? "x" : m.home ? "home" : "away");
+              e.className = "ev " + (m.info ? "info" : m.cancelled ? "x" : m.home ? "home" : "away");
               const i = document.createElement("span");
               i.className = "i";
-              i.textContent = icon(m);
+              i.textContent = m.info ? m.emoji : icon(m);
               const t = document.createElement("span");
-              t.textContent = teamOf(m);
+              t.textContent = m.info ? m.title : teamOf(m);
               e.append(i, t);
-              e.title = lineText(m);
+              e.title = m.info ? m.title : lineText(m);
               evs.append(e);
             }
             b.append(n, evs);
-            if (list.length)
-              b.onclick = () => {
-                selDay = selDay === k ? null : k;
-                drawCal();
-                if (selDay) $("mDetail").scrollIntoView({ behavior: "smooth", block: "nearest" });
-              };
+            const day = new Date(d);
+            if (list.length) b.onclick = () => openDetail(day, list);
             grid.append(b);
           }
-          if (!seen.has(selDay)) selDay = null;
-          drawDetail(byDay.get(selDay) || []);
         }
 
-        // Fiche des matchs du jour choisi, sous la grille
+        /* ===== Fiche d'information (modale) : jour du calendrier ou match de la liste ===== */
         const hm = (d) => pad(d.getHours()) + "h" + pad(d.getMinutes());
-        function drawDetail(list) {
-          const box = $("mDetail");
-          box.textContent = "";
-          box.hidden = !list.length;
-          if (!list.length) return;
-          const head = document.createElement("div");
-          head.className = "md-head";
-          const h = document.createElement("strong");
-          const jour = LONG.format(list[0].start);
-          h.textContent = jour[0].toUpperCase() + jour.slice(1); // « Lundi 30 novembre »
-          const x = document.createElement("button");
-          x.className = "md-x";
-          x.setAttribute("aria-label", "Fermer");
-          x.textContent = "✕";
-          x.onclick = () => {
-            selDay = null;
-            drawCal();
-          };
-          head.append(h, x);
-          box.append(head);
+        const cap = (t) => t[0].toUpperCase() + t.slice(1);
+        const SHORT = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+        function openDetail(day, list) {
+          const dlg = $("mDetail");
+          const body = $("mdBody");
+          body.textContent = "";
+          $("mdTitle").textContent = cap(LONG.format(day)); // « Lundi 30 novembre »
           const p = (cls, txt) => {
             const e = document.createElement("p");
             e.className = cls;
@@ -1326,25 +1410,47 @@
           };
           for (const m of list) {
             const a = document.createElement("article");
-            a.className = "md" + (m.cancelled ? " x" : "");
+            a.className = "md" + (m.cancelled ? " x" : "") + (m.info ? " info" : "");
             const t = document.createElement("h4");
-            t.textContent = icon(m) + " " + m.title;
-            a.append(t, p("", (m.home ? "Domicile" : "Extérieur") + " · " + hm(m.start) + (m.end ? " – " + hm(m.end) : "")));
-            if (m.loc) a.append(p("mu", "📍 " + m.loc));
-            if (m.poolName) a.append(p("mu", m.poolName));
-            if (m.moved) a.append(p("warn", "⚠️ Match décalé" + (m.fsgtDate ? " · date FSGT : " + m.fsgtDate : "")));
-            if (m.pool) {
-              const l = document.createElement("a");
-              l.className = "copy";
-              l.href = "https://www.volleyfsgtidf.org/calendriers.php?g=" + m.pool;
-              l.target = "_blank";
-              l.rel = "noopener noreferrer";
-              l.textContent = "Poule FSGT ↗";
-              a.append(l);
+            if (m.info) {
+              t.textContent = m.emoji + " " + m.title;
+              const lastDay = new Date(m.end.getTime() - DAY);
+              a.append(
+                t,
+                p(
+                  "",
+                  ymd(m.start) === ymd(lastDay)
+                    ? "Toute la journée"
+                    : `Du ${SHORT.format(m.start)} au ${SHORT.format(lastDay)}`,
+                ),
+              );
+              if (m.loc) a.append(p("mu", "📍 " + m.loc));
+              if (m.desc) a.append(p("mu", m.desc));
+            } else {
+              t.textContent = icon(m) + " " + m.title;
+              a.append(t, p("", (m.home ? "Domicile" : "Extérieur") + " · " + hm(m.start) + (m.end ? " – " + hm(m.end) : "")));
+              if (m.loc) a.append(p("mu", "📍 " + m.loc));
+              if (m.poolName) a.append(p("mu", m.poolName));
+              if (m.moved) a.append(p("warn", "⚠️ Match décalé" + (m.fsgtDate ? " · date FSGT : " + m.fsgtDate : "")));
+              if (m.pool) {
+                const l = document.createElement("a");
+                l.className = "copy";
+                l.href = "https://www.volleyfsgtidf.org/calendriers.php?g=" + m.pool;
+                l.target = "_blank";
+                l.rel = "noopener noreferrer";
+                l.textContent = "Poule FSGT ↗";
+                a.append(l);
+              }
             }
-            box.append(a);
+            body.append(a);
           }
+          dlg.showModal();
         }
+        $("mdClose").onclick = () => $("mDetail").close();
+        // clic sur le fond assombri = fermer
+        $("mDetail").addEventListener("click", (e) => {
+          if (e.target === e.currentTarget) e.currentTarget.close();
+        });
         // le mois suit la semaine affichée (sauf vue équipe)
         function syncCal() {
           let ref;
@@ -1378,7 +1484,9 @@
           try {
             if (CONFIG.API_KEY.startsWith("COLLER"))
               throw new Error("Clé API manquante dans CONFIG.API_KEY");
-            events = (await loadEvents())
+            const raw = await loadEvents();
+            others = raw.map(toOther).filter(Boolean);
+            events = raw
               .map(toMatch)
               .filter(Boolean)
               .sort((a, b) => a.start - b.start);
