@@ -1908,15 +1908,10 @@
             );
             if (m.desc) L.push(m.desc);
           } else {
-            L.push(icon(m) + " " + m.title);
-            L.push(
-              cap(SHORT.format(m.start)) + " · " + hm(m.start) + (m.end ? " – " + hm(m.end) : "") +
-                (m.cancelled ? "" : m.home ? " · Domicile" : " · Extérieur"),
-            );
-            if (m.poolName) L.push(m.poolName);
-            if (m.moved) L.push("⚠️ Match décalé" + (m.fsgtDate ? " · date FSGT : " + m.fsgtDate : ""));
-          }
+            L.push(icon(m) + " *" + m.title + "*");
+            L.push("🗓️ " + cap(SHORT.format(m.start)) + " · " + hm(m.start) + (m.end ? " – " + hm(m.end) : ""));          }
           if (m.loc) L.push("📍 " + m.loc);
+          L.push(evUrl(m)); // lien direct vers la fiche (vsvc.fr/#m-…)
           return L.join("\n");
         };
         function shareEv(m) {
@@ -1925,17 +1920,17 @@
           b.className = "copy";
           b.textContent = "🔗 Partager";
           b.onclick = async () => {
-            const url = evUrl(m);
+            // le lien est déjà dans le texte : pas de « url » à part (sinon certaines applis le doublent)
             const text = evShareText(m);
             if (canShare) {
               try {
-                await navigator.share({ text, url });
+                await navigator.share({ text });
                 return;
               } catch (e) {
                 if (e.name === "AbortError") return; // partage annulé
               }
             }
-            const ok = await copyText(text + "\n\n👉 " + url);
+            const ok = await copyText(text);
             b.textContent = ok ? "Copié ✓" : "Copie impossible";
             setTimeout(() => (b.textContent = "🔗 Partager"), 2000);
           };
