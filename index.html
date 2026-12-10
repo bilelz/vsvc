@@ -550,6 +550,22 @@
       .box.wait {
         opacity: 0.5;
       }
+      /* mobile : cadre bord à bord pour afficher un maximum d'infos */
+      @media (max-width: 600px) {
+        .box {
+          margin-left: calc(-1 * max(4vw, 16px));
+          margin-right: calc(-1 * max(4vw, 16px));
+          border-radius: 0;
+          padding-left: 14px;
+          padding-right: 14px;
+        }
+        .box li .d {
+          margin-right: 6px;
+        }
+        [data-style="vi"] main .box::after {
+          border-radius: 0;
+        }
+      }
       .box-head {
         display: flex;
         align-items: flex-start;
@@ -577,8 +593,12 @@
         padding: 8px 0;
         border-top: 1px solid var(--edge);
         display: grid;
-        grid-template-columns: 6.4em 1.8em minmax(0, 1fr);
-        gap: 4px;
+        /* date · icône · match : l'icône colle au nom, l'espace est porté par la date */
+        grid-template-columns: max-content max-content minmax(0, 1fr);
+        gap: 0;
+      }
+      .box li .d {
+        margin-right: 10px;
       }
       .box li:first-child {
         border-top: 0;
@@ -592,8 +612,29 @@
         text-decoration: line-through;
         color: var(--mute);
       }
+      /* nom du match + destination : la destination prend la largeur restante
+         et n'est tronquée (« … ») que si la place manque réellement */
+      .box .mt {
+        display: flex;
+        min-width: 0;
+        gap: 6px;
+        align-items: baseline;
+      }
+      /* le nom des équipes reste sur une seule ligne, sans jamais être compressé */
+      .box .tt {
+        flex: 0 0 auto;
+        max-width: 100%;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
       .box .at {
         color: var(--mute);
+        flex: 1 1 auto;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
       }
       .box .empty {
         color: var(--mute);
@@ -959,6 +1000,15 @@
       }
       .md .warn {
         color: var(--orange);
+      }
+      .md a.loc {
+        color: inherit;
+        text-decoration: underline;
+        text-underline-offset: 2px;
+        text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+      }
+      .md a.loc:hover {
+        color: var(--ink);
       }
       .md-links {
         display: flex;
@@ -1472,8 +1522,11 @@
           return t;
         }
         const icon = (m) => (m.cancelled ? "❌" : m.home ? "🏠" : "✈️");
+        // destination abrégée : « Saint-Ouen » → « St-Ouen », « Sainte-… » → « Ste-… »
+        const shortTown = (t) =>
+          t.replace(/\bsaint(e?)([\s-])/gi, (_, e, sep) => (e ? "Ste" : "St") + sep);
         const lineText = (m) =>
-          `${JOURS[m.start.getDay()]} ${dm(m.start)} ${icon(m)} ${m.title}${!m.home && !m.cancelled && m.town ? " @ " + m.town : ""}`;
+          `${JOURS[m.start.getDay()]} ${dm(m.start)} ${icon(m)} ${m.title}${!m.home && !m.cancelled && m.town ? " @ " + shortTown(m.town) : ""}`;
         const teamRe = (t) =>
           new RegExp(
             "(^|[^\\w])" +
@@ -1539,14 +1592,18 @@
             d.className = "d";
             d.textContent = `${JOURS[m.start.getDay()]} ${dm(m.start)}`;
             const i = document.createElement("span");
+            i.className = "ic";
             i.textContent = icon(m);
             const t = document.createElement("span");
-            t.textContent = m.title;
-            if (m.cancelled) t.className = "x";
+            t.className = "mt";
+            const tt = document.createElement("span");
+            tt.className = "tt" + (m.cancelled ? " x" : "");
+            tt.textContent = m.title;
+            t.append(tt);
             if (!m.home && !m.cancelled && m.town) {
               const a = document.createElement("span");
               a.className = "at";
-              a.textContent = " @ " + m.town;
+              a.textContent = "· " + shortTown(m.town);
               t.append(a);
             }
             li.append(d, i, t);
@@ -1601,6 +1658,11 @@
           syncCal();
         }
 
+        // au moins un match (non annulé) se joue aujourd'hui ?
+        const todayHasMatch = () => {
+          const t = new Date().toDateString();
+          return events.some((m) => !m.cancelled && m.start.toDateString() === t);
+        };
         function readHash() {
           const h = decodeURIComponent(location.hash.slice(1));
           state = { w: 0, d: false, team: "" };
@@ -1614,6 +1676,8 @@
               [...teamLabels.keys()]
                 .find((v) => v && v.toLowerCase() === want) || "";
           }
+          // sans ancre : « auj. » si un match s'y joue, sinon la semaine
+          else state.d = todayHasMatch();
         }
 
         /* ===== Actions ===== */
@@ -1676,8 +1740,8 @@
           $("copy").title = "Partager le récap (WhatsApp, Messages…)";
           $("copy").classList.add("can-share");
         }
-        // texte + lien vers la vue affichée (semaine, jour ou équipe)
-        const message = () => shareText + "\n\n👉 " + location.href;
+        // texte du récap, sans lien vers le site
+        const message = () => shareText;
         async function copyText(text) {
           try {
             await navigator.clipboard.writeText(text);
@@ -1809,6 +1873,74 @@
           }
           return row;
         }
+        // lieu cliquable : ouvre l'adresse dans Google Maps
+        function locLine(loc) {
+          const e = document.createElement("p");
+          e.className = "mu";
+          const a = document.createElement("a");
+          a.className = "loc";
+          a.href = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(loc);
+          a.target = "_blank";
+          a.rel = "noopener noreferrer";
+          a.textContent = "📍 " + loc;
+          e.append(a);
+          return e;
+        }
+        // lien unique d'un événement : « #m-2026-12-14-vsvc-1-vda-miel-toz » ouvre sa fiche
+        const evId = (m) =>
+          "m-" + ymd(m.start) + "-" +
+          norm(m.title).replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+        const evUrl = (m) => location.origin + location.pathname + "#" + evId(m);
+        const evFromHash = (h) =>
+          /^m-/.test(h)
+            ? events.find((m) => evId(m) === h) || others.find((m) => evId(m) === h)
+            : null;
+        // « Partager » : fenêtre de partage du téléphone, sinon copie des infos + lien
+        const evShareText = (m) => {
+          const L = [];
+          if (m.info) {
+            L.push(m.emoji + " " + m.title);
+            const lastDay = new Date(m.end.getTime() - DAY);
+            L.push(
+              ymd(m.start) === ymd(lastDay)
+                ? cap(SHORT.format(m.start))
+                : `Du ${SHORT.format(m.start)} au ${SHORT.format(lastDay)}`,
+            );
+            if (m.desc) L.push(m.desc);
+          } else {
+            L.push(icon(m) + " " + m.title);
+            L.push(
+              cap(SHORT.format(m.start)) + " · " + hm(m.start) + (m.end ? " – " + hm(m.end) : "") +
+                (m.cancelled ? "" : m.home ? " · Domicile" : " · Extérieur"),
+            );
+            if (m.poolName) L.push(m.poolName);
+            if (m.moved) L.push("⚠️ Match décalé" + (m.fsgtDate ? " · date FSGT : " + m.fsgtDate : ""));
+          }
+          if (m.loc) L.push("📍 " + m.loc);
+          return L.join("\n");
+        };
+        function shareEv(m) {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "copy";
+          b.textContent = "🔗 Partager";
+          b.onclick = async () => {
+            const url = evUrl(m);
+            const text = evShareText(m);
+            if (canShare) {
+              try {
+                await navigator.share({ text, url });
+                return;
+              } catch (e) {
+                if (e.name === "AbortError") return; // partage annulé
+              }
+            }
+            const ok = await copyText(text + "\n\n👉 " + url);
+            b.textContent = ok ? "Copié ✓" : "Copie impossible";
+            setTimeout(() => (b.textContent = "🔗 Partager"), 2000);
+          };
+          return b;
+        }
         function openDetail(day, list) {
           const dlg = $("mDetail");
           const body = $("mdBody");
@@ -1836,27 +1968,40 @@
                     : `Du ${SHORT.format(m.start)} au ${SHORT.format(lastDay)}`,
                 ),
               );
-              if (m.loc) a.append(p("mu", "📍 " + m.loc));
+              if (m.loc) a.append(locLine(m.loc));
               if (m.desc) a.append(p("mu", m.desc));
-              a.append(links([["Google Agenda ↗", m.gcal]]));
+              const row = links([["Google Agenda ↗", m.gcal]]);
+              row.append(shareEv(m));
+              a.append(row);
             } else {
               t.textContent = icon(m) + " " + m.title;
               a.append(t, p("", (m.home ? "Domicile" : "Extérieur") + " · " + hm(m.start) + (m.end ? " – " + hm(m.end) : "")));
-              if (m.loc) a.append(p("mu", "📍 " + m.loc));
+              if (m.loc) a.append(locLine(m.loc));
               if (m.poolName) a.append(p("mu", m.poolName));
               if (m.moved) a.append(p("warn", "⚠️ Match décalé" + (m.fsgtDate ? " · date FSGT : " + m.fsgtDate : "")));
-              a.append(
-                links([
-                  ["Poule FSGT ↗", m.pool && "https://www.volleyfsgtidf.org/calendriers.php?g=" + m.pool],
-                  ["Google Agenda ↗", m.gcal],
-                ]),
-              );
+              const row = links([
+                ["Poule FSGT ↗", m.pool && "https://www.volleyfsgtidf.org/calendriers.php?g=" + m.pool],
+                ["Google Agenda ↗", m.gcal],
+              ]);
+              row.append(shareEv(m));
+              a.append(row);
             }
             body.append(a);
           }
-          dlg.showModal();
+          if (!dlg.open) dlg.showModal();
+          // fiche d'un seul événement : son lien direct est posé dans l'adresse,
+          // pour que la fiche survive à un rechargement (onglet déchargé sur mobile…)
+          if (list.length === 1)
+            history.replaceState(null, "", "#" + evId(list[0]));
         }
         $("mdClose").onclick = () => $("mDetail").close();
+        // fiche fermée : on retire le lien direct de l'adresse (qui ne retient que l'équipe)
+        $("mDetail").addEventListener("close", () => {
+          if (/^m-/.test(decodeURIComponent(location.hash.slice(1)))) {
+            const h = state.team ? "#" + state.team.replace(/^VSVC\s+/i, "").toLowerCase() : "";
+            history.replaceState(null, "", h || location.pathname + location.search);
+          }
+        });
         $("legalBtn").onclick = () => $("mLegal").showModal();
         $("lgClose").onclick = () => $("mLegal").close();
         // clic sur le fond assombri = fermer
@@ -1938,9 +2083,13 @@
               $("team").append(b);
             }
             fade();
-            if (fresh) state = { w: 0, d: false, team: "" };
+            // lien partagé vers un événement : mémorisé avant render(), qui nettoie l'adresse
+            const shared = decodeURIComponent(location.hash.slice(1));
+            if (fresh) state = { w: 0, d: todayHasMatch(), team: "" };
             else readHash();
             render();
+            const ev = !fresh && evFromHash(shared);
+            if (ev) openDetail(ev.start, [ev]);
           } catch (e) {
             $("title").textContent = "Impossible de charger les matchs";
             $("list").textContent = "";
@@ -1968,6 +2117,11 @@
           };
         }
         window.addEventListener("hashchange", () => {
+          const ev = evFromHash(decodeURIComponent(location.hash.slice(1)));
+          if (ev) {
+            openDetail(ev.start, [ev]);
+            return;
+          }
           readHash();
           render();
         });
