@@ -24,7 +24,7 @@
     <meta name="twitter:title" content="🏐 Matchs VSVC" />
     <meta name="twitter:description" content="Les matchs de la semaine, les prochains matchs de chaque équipe et le calendrier de la saison." />
     <meta name="twitter:image" content="https://vsvc.fr/og.jpg?v=3" />
-    <meta name="theme-color" content="#1f5ae0" />
+    <meta name="theme-color" content="#2a0a3e" />
     <!-- Pas d'indexation : moteurs de recherche et IA -->
     <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex, noai, noimageai" />
     <meta name="googlebot" content="noindex, nofollow" />
@@ -1480,7 +1480,18 @@
         const sys = matchMedia("(prefers-color-scheme: dark)");
         const btn = document.getElementById("themeBtn");
         const current = () => root.dataset.theme || (sys.matches ? "dark" : "light");
+        // couleur de la barre du navigateur / de l'appli installée : celle du haut de la page,
+        // selon le style (Classique / VSVC VI) et le thème (clair / sombre)
+        const BAR = {
+          "": { light: "#e9eefa", dark: "#060a14" },
+          vi: { light: "#ffd0e1", dark: "#12051f" },
+        };
+        const syncBar = () => {
+          const m = document.querySelector('meta[name="theme-color"]');
+          if (m) m.content = BAR[root.dataset.style === "vi" ? "vi" : ""][current()];
+        };
         const show = () => {
+          syncBar();
           const dark = current() === "dark";
           btn.setAttribute("aria-checked", dark);
           btn.title = dark ? "Passer en mode clair" : "Passer en mode sombre";
@@ -1512,6 +1523,7 @@
             else localStorage.removeItem("vsvc-style"); // Classique = défaut
           } catch (e) {}
           picks.forEach((b) => b.setAttribute("aria-pressed", b.dataset.s === (root.dataset.style || "")));
+          syncBar();
         };
         // un clic n'importe où sur le sélecteur bascule de l'un à l'autre
         const flip = () => setStyle(root.dataset.style ? "" : "vi");
