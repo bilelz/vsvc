@@ -43,10 +43,11 @@
       } catch (e) {}
     </script>
     <!-- Vie privée : la page ne peut joindre que l'API Google Agenda (données des matchs)
-         et n'affiche le calendrier Google qu'à la demande. Aucune police ni script externe. -->
+         et n'affiche le calendrier Google qu'à la demande. Seul script externe : GoatCounter
+         (mesure d'audience anonyme, sans cookie). Aucune police externe. -->
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src https://www.googleapis.com; frame-src 'none'; base-uri 'self'; form-action 'none'"
+      content="default-src 'self'; script-src 'self' 'unsafe-inline' https://gc.zgo.at; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: https://vsvc.goatcounter.com; connect-src https://www.googleapis.com https://vsvc.goatcounter.com; frame-src 'none'; base-uri 'self'; form-action 'none'"
     />
     <link rel="preload" href="fonts/barlow-400.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="fonts/barlow-condensed-700.woff2" as="font" type="font/woff2" crossorigin />
@@ -1334,7 +1335,17 @@
       </div>
       <div class="md">
         <h4>Confidentialité</h4>
-        <p>Aucun cookie, aucune mesure d'audience, aucune publicité, aucun formulaire.</p>
+        <p>Aucun cookie, aucune publicité, aucun formulaire.</p>
+        <p>
+          Mesure d'audience anonyme avec
+          <a href="https://www.goatcounter.com" target="_blank" rel="noopener noreferrer">GoatCounter</a>&nbsp;:
+          pages vues, site de provenance, taille d'écran, langue, et nombre de clics sur les boutons
+          (partage, équipes, liens). Rien n'est enregistré dans votre navigateur pour cette mesure, et
+          aucune visite n'est rattachée à une personne. GoatCounter reçoit votre adresse IP pour compter
+          les visites, sans la conserver —
+          <a href="https://www.goatcounter.com/help/privacy" target="_blank" rel="noopener noreferrer">politique de confidentialité de GoatCounter</a>.
+          Un bloqueur de publicité suffit à ne pas être compté.
+        </p>
         <p>
           Votre choix de thème est enregistré uniquement dans votre navigateur&nbsp;; la liste des matchs
           y est gardée 5 minutes pour éviter de la recharger.
@@ -1350,7 +1361,8 @@
           <a href="https://docs.github.com/fr/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener noreferrer">déclaration de confidentialité de GitHub</a>.
         </p>
         <p>
-          Le site ne conserve aucune donnée vous concernant. Vous pouvez adresser une réclamation à la
+          En dehors de ces statistiques anonymes, le site ne conserve aucune donnée vous concernant.
+          Vous pouvez adresser une réclamation à la
           <a href="https://www.cnil.fr/fr/plaintes" target="_blank" rel="noopener noreferrer">CNIL</a>.
         </p>
       </div>
@@ -1603,6 +1615,16 @@
           };
         }
 
+        /* ===== Mesure d'audience (GoatCounter) : compteurs anonymes, sans cookie ===== */
+        // envoie un événement ; ne fait rien si le script est bloqué (bloqueur de pub…)
+        function track(name) {
+          const send = () => window.goatcounter?.count?.({ path: name, event: true });
+          // le script se charge en différé : à l'ouverture de la page, on attend qu'il soit prêt
+          if (window.goatcounter?.count || document.readyState === "complete") send();
+          else addEventListener("load", send, { once: true });
+        }
+        let trackedTeam = "";
+
         function render() {
           const s = selection();
           {
@@ -1719,6 +1741,9 @@
           $("copy").classList.remove("done");
           // l'adresse ne retient que l'équipe (« VSVC 1 » → #1, « VSVC A » → #a), pas la semaine ni « aujourd'hui »
           const h = state.team ? "#" + state.team.replace(/^VSVC\s+/i, "").toLowerCase() : "";
+          // vue d'une équipe (par son lien #1, #a… ou un clic) : comptée quand on change d'équipe
+          if (state.team && state.team !== trackedTeam) track("equipe-" + h.slice(1));
+          trackedTeam = state.team;
           history.replaceState(
             null,
             "",
@@ -1819,7 +1844,9 @@
             return copyOld(text);
           }
         }
+        $("rank").addEventListener("click", () => track("clic-classement"));
         $("copy").onclick = async () => {
+          track("partage-recap");
           const text = message();
           if (canShare) {
             try {
@@ -1930,7 +1957,7 @@
         function links(items) {
           const row = document.createElement("div");
           row.className = "md-links";
-          for (const [label, href] of items) {
+          for (const [label, href, ev] of items) {
             if (!href) continue;
             const l = document.createElement("a");
             l.className = "copy";
@@ -1938,6 +1965,7 @@
             l.target = "_blank";
             l.rel = "noopener noreferrer";
             l.textContent = label;
+            if (ev) l.onclick = () => track(ev); // clic compté (GoatCounter)
             row.append(l);
           }
           return row;
@@ -1952,6 +1980,7 @@
           a.target = "_blank";
           a.rel = "noopener noreferrer";
           a.textContent = "📍 " + loc;
+          a.onclick = () => track("clic-maps");
           e.append(a);
           return e;
         }
@@ -1989,6 +2018,7 @@
           b.className = "copy";
           b.textContent = "🔗 Partager";
           b.onclick = async () => {
+            track("partage-match");
             // le lien est déjà dans le texte : pas de « url » à part (sinon certaines applis le doublent)
             const text = evShareText(m);
             if (canShare) {
@@ -2034,7 +2064,7 @@
               );
               if (m.loc) a.append(locLine(m.loc));
               if (m.desc) a.append(p("mu", m.desc));
-              const row = links([["Google Agenda ↗", m.gcal]]);
+              const row = links([["Google Agenda ↗", m.gcal, "clic-agenda"]]);
               row.append(shareEv(m));
               a.append(row);
             } else {
@@ -2044,8 +2074,8 @@
               if (m.poolName) a.append(p("mu", m.poolName));
               if (m.moved) a.append(p("warn", "⚠️ Match décalé" + (m.fsgtDate ? " · date FSGT : " + m.fsgtDate : "")));
               const row = links([
-                ["Poule FSGT ↗", m.pool && "https://www.volleyfsgtidf.org/calendriers.php?g=" + m.pool],
-                ["Google Agenda ↗", m.gcal],
+                ["Poule FSGT ↗", m.pool && "https://www.volleyfsgtidf.org/calendriers.php?g=" + m.pool, "clic-poule"],
+                ["Google Agenda ↗", m.gcal, "clic-agenda"],
               ]);
               row.append(shareEv(m));
               a.append(row);
@@ -2153,7 +2183,13 @@
             else readHash();
             render();
             const ev = !fresh && evFromHash(shared);
-            if (ev) openDetail(ev.start, [ev]);
+            if (ev) {
+              // arrivée par un lien partagé : pas comptée quand la page est rechargée
+              // (onglet déchargé par le téléphone…) ; rien n'est enregistré dans le navigateur
+              const nav = performance.getEntriesByType?.("navigation")[0];
+              if (!nav || nav.type === "navigate") track("lien-match");
+              openDetail(ev.start, [ev]);
+            }
           } catch (e) {
             $("title").textContent = "Impossible de charger les matchs";
             $("list").textContent = "";
@@ -2344,5 +2380,7 @@
         padding-bottom: calc(40vmin + env(safe-area-inset-bottom));
       }
     </style>
+    <!-- Mesure d'audience anonyme, sans cookie (GoatCounter) -->
+    <script data-goatcounter="https://vsvc.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
   </body>
 </html>
