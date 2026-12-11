@@ -15,7 +15,7 @@
     <meta property="og:title" content="🏐 Matchs VSVC" />
     <meta property="og:description" content="Les matchs de la semaine, les prochains matchs de chaque équipe et le calendrier de la saison (FSGT · VB 93)." />
     <meta property="og:url" content="https://vsvc.fr/" />
-    <meta property="og:image" content="https://vsvc.fr/og.jpg" />
+    <meta property="og:image" content="https://vsvc.fr/og.jpg?v=3" />
     <meta property="og:image:type" content="image/jpeg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
@@ -23,7 +23,7 @@
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="🏐 Matchs VSVC" />
     <meta name="twitter:description" content="Les matchs de la semaine, les prochains matchs de chaque équipe et le calendrier de la saison." />
-    <meta name="twitter:image" content="https://vsvc.fr/og.jpg" />
+    <meta name="twitter:image" content="https://vsvc.fr/og.jpg?v=3" />
     <meta name="theme-color" content="#1f5ae0" />
     <!-- Pas d'indexation : moteurs de recherche et IA -->
     <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex, noai, noimageai" />
@@ -2389,23 +2389,26 @@
         padding-bottom: calc(40vmin + env(safe-area-inset-bottom));
       }
       /* Titre « VSVC » comme l'icône : « VS » blanc, « VC » en dégradé coucher de soleil,
-         gros contour violet foncé et ombre portée (dans les deux styles) */
-      :root header h1 .brand {
+         gros contour violet foncé et ombre portée (style VSVC VI seulement) */
+      :root[data-style="vi"] header h1 .brand {
+        display: inline-block;
         background: none;
         color: inherit;
-        padding-right: 0.08em;
+        /* marge pour l'italique, le contour et l'ombre, sinon le « C » est coupé */
+        padding: 0 0.2em 0.06em 0;
+        margin-right: -0.2em;
         filter:
           drop-shadow(2px 0 0 #1a0526) drop-shadow(-2px 0 0 #1a0526)
           drop-shadow(0 2px 0 #1a0526) drop-shadow(0 -2px 0 #1a0526)
           drop-shadow(3px 4px 0 rgb(26 5 38 / 0.45));
       }
-      :root header h1 .brand .vs {
+      :root[data-style="vi"] header h1 .brand .vs {
         color: #fff;
       }
-      :root header h1 .brand .vc {
+      :root[data-style="vi"] header h1 .brand .vc {
         /* place pour la pente de l'italique : le dégradé est découpé sur la boîte du texte */
-        padding-right: 0.1em;
-        margin-right: -0.1em;
+        padding-right: 0.2em;
+        margin-right: -0.2em;
         background: linear-gradient(180deg, #ffd166, #ff6b8b 45%, #9b4dff);
         -webkit-background-clip: text;
         background-clip: text;
