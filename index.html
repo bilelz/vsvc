@@ -503,6 +503,49 @@
       .teams-wrap.sh-r::after {
         opacity: 1;
       }
+      /* flèches cliquables (comme les carrousels d'apple.com) : font défiler la liste des équipes */
+      .tscroll {
+        position: absolute;
+        z-index: 2;
+        top: 50%;
+        display: grid;
+        place-items: center;
+        width: 30px;
+        height: 30px;
+        padding: 0;
+        border: 1px solid var(--edge);
+        border-radius: 50%;
+        background: var(--glass-hi);
+        -webkit-backdrop-filter: blur(8px);
+        backdrop-filter: blur(8px);
+        box-shadow: 0 2px 8px var(--shade);
+        color: var(--court);
+        cursor: pointer;
+        opacity: 0;
+        pointer-events: none;
+        transform: translateY(-50%) scale(0.85);
+        transition: opacity 0.2s, transform 0.2s;
+        -webkit-tap-highlight-color: transparent;
+      }
+      .tscroll svg {
+        width: 16px;
+        height: 16px;
+      }
+      .tscroll.l {
+        left: 6px;
+      }
+      .tscroll.r {
+        right: 6px;
+      }
+      .teams-wrap.sh-l .tscroll.l,
+      .teams-wrap.sh-r .tscroll.r {
+        opacity: 1;
+        pointer-events: auto;
+        transform: translateY(-50%);
+      }
+      .tscroll:hover {
+        background: var(--glass);
+      }
       .teams {
         display: flex;
         gap: 2px;
@@ -758,6 +801,12 @@
         <div class="teams" id="team" role="group" aria-label="Prochains matchs d'une équipe">
           <span class="ph">Équipes…</span>
         </div>
+        <button class="tscroll l" type="button" aria-label="Équipes précédentes" tabindex="-1">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+        </button>
+        <button class="tscroll r" type="button" aria-label="Équipes suivantes" tabindex="-1">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+        </button>
       </div>
       <div class="nav" role="group" aria-label="Période">
         <button id="prev">‹ Préc.</button><button id="week">Cette semaine</button
@@ -826,8 +875,11 @@
         text-transform: capitalize;
       }
       .mcal-head button {
-        width: 38px;
-        height: 38px;
+        display: grid;
+        place-items: center;
+        width: 44px;
+        height: 44px;
+        padding: 0;
         border: 1px solid var(--edge);
         border-radius: 999px;
         background: transparent;
@@ -836,6 +888,10 @@
         line-height: 1;
         cursor: pointer;
         transition: transform 0.25s var(--spring), background-color 0.2s;
+      }
+      .mcal-head button svg {
+        width: 22px;
+        height: 22px;
       }
       .mcal-head button:hover {
         background: var(--glass-hi);
@@ -1503,9 +1559,9 @@
       </div>
       <div class="mcal glass">
         <div class="mcal-head">
-          <button id="mPrev" aria-label="Mois précédent">‹</button>
+          <button id="mPrev" aria-label="Mois précédent"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
           <h3 id="mTitle" aria-live="polite"></h3>
-          <button id="mNext" aria-label="Mois suivant">›</button>
+          <button id="mNext" aria-label="Mois suivant"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
         </div>
         <div class="mgrid" id="mGrid"></div>
         <div class="legend"><span>🏠 Domicile</span><span>✈️ Extérieur</span></div>
@@ -2067,6 +2123,12 @@
           t.parentElement.classList.toggle("sh-r", r);
         };
         $("team").addEventListener("scroll", fade, { passive: true });
+        // flèches : défilement d'environ deux tiers de la largeur visible
+        for (const [sel, dir] of [[".tscroll.l", -1], [".tscroll.r", 1]])
+          document.querySelector(sel).onclick = () => {
+            const t = $("team");
+            t.scrollBy({ left: dir * t.clientWidth * 0.66, behavior: "smooth" });
+          };
         window.addEventListener("resize", fade);
         $("team").onclick = (e) => {
           const b = e.target.closest("button");
