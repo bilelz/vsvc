@@ -42,8 +42,11 @@ www  IN CNAME bilelz.github.io.
 
 Pas de redirection web OVH sur le domaine. Le certificat HTTPS (Let's Encrypt) est géré et renouvelé par GitHub.
 
-L'image de partage (`og-vi.jpg`) et l'adresse de la page sont écrites en dur dans les balises `og:` / `twitter:` de `index.html` :
+L'image de partage (`og.jpg`) et l'adresse de la page sont écrites en dur dans les balises `og:` / `twitter:` de `index.html` :
 à changer si le domaine change. WhatsApp garde les aperçus en cache par lien : pour tester une nouvelle image, partager `https://vsvc.fr/?v=2`.
+
+L'icône (`icons/icon-*.png`) et l'image de partage sont dessinées en HTML : sources dans `icons/source.html` et `icons/og-source.html`,
+à ouvrir dans Chrome puis à exporter en capture (512 × 512 et 1200 × 630). Le ballon est l'emoji 🏐 de Noto Emoji (Apache 2.0).
 
 ## 3. Synchro FSGT (Apps Script)
 
