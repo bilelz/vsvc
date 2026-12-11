@@ -1469,7 +1469,7 @@
         <h4>Confidentialité</h4>
         <p>
           Aucun cookie, aucune publicité.
-          <!-- affiché seulement si CONFIG.REPORT est activé -->
+          <!-- affiché seulement si le report de match est activé (CONFIG.REPORT ou ?report) -->
           <span id="privReport" hidden>Le formulaire « Informer d’un report de match » n’envoie rien au site&nbsp;:
           il prépare un message que vous partagez vous-même (WhatsApp, SMS…).</span>
         </p>
@@ -1618,9 +1618,12 @@
           SEASON_END: "2027-07-01T00:00:00+02:00",
           HOME_KEYS: ["grosmaire", "jean colin", "jean corlin", "coubron"],
           CACHE_MIN: 5,
-          // « Informer d'un report de match » dans la fiche d'un match : à activer (true) pour les matchs retour
+          // « Informer d'un report de match » dans la fiche d'un match : à activer (true) pour les matchs retour ;
+          // en attendant, vsvc.fr/?report l'active seulement pour qui ouvre ce lien
           REPORT: false,
         };
+        // report de match : activé pour tous (CONFIG.REPORT) ou seulement pour qui ouvre vsvc.fr/?report (test)
+        const REPORT = CONFIG.REPORT || new URLSearchParams(location.search).has("report");
         const JOURS = ["Dim.", "Lun.", "Mar.", "Mer.", "Jeu.", "Ven.", "Sam."];
         const $ = (id) => document.getElementById(id);
         const pad = (n) => String(n).padStart(2, "0");
@@ -2346,7 +2349,7 @@
               const row = links([]);
               row.classList.add("md-actions"); // Partager à gauche, « report » à droite
               row.append(shareEv(m));
-              if (CONFIG.REPORT && (m.end || m.start) >= new Date()) row.append(changeEv(m, a));
+              if (REPORT && (m.end || m.start) >= new Date()) row.append(changeEv(m, a));
               a.append(row);
             }
             body.append(a);
@@ -2366,7 +2369,7 @@
           }
         });
         $("legalBtn").onclick = () => $("mLegal").showModal();
-        $("privReport").hidden = !CONFIG.REPORT;
+        $("privReport").hidden = !REPORT;
 
         /* ===== Installer l'appli (écran d'accueil) =====
            Android / ordinateur (Chrome, Edge…) : le bouton ouvre la fenêtre d'installation du système.
