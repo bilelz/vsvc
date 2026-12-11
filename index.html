@@ -1114,6 +1114,76 @@
       .md-links:empty {
         display: none;
       }
+      /* « Informer d’un report de match » : petit lien discret en bas de la fiche */
+      /* fiche d'un match : une seule ligne d'actions, Partager à gauche, « report » à droite */
+      .md-actions {
+        justify-content: space-between;
+        align-items: center;
+        margin-top: 12px;
+      }
+      .chg-link {
+        display: block;
+        padding: 2px 0;
+        border: 0;
+        background: none;
+        font: inherit;
+        font-size: 13px;
+        color: var(--mute);
+        text-decoration: underline;
+        text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+        text-underline-offset: 3px;
+        cursor: pointer;
+      }
+      .chg-link:hover {
+        color: var(--ink);
+      }
+      /* « Signaler un changement » : nouvelle date, puis Envoyer */
+      .chg {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        gap: 8px;
+        margin-top: 10px;
+        padding: 10px;
+        border-radius: 14px;
+        background: color-mix(in srgb, var(--ink) 6%, transparent);
+      }
+      .chg label {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--mute);
+      }
+      .chg input {
+        height: 34px;
+        padding: 0 8px;
+        border: 1px solid var(--edge);
+        border-radius: 10px;
+        background: var(--glass-hi);
+        color: var(--ink);
+        font: inherit;
+        font-size: 15px;
+      }
+      /* avertissement : l'adversaire et la FSGT ne sont pas prévenus */
+      .chg-note {
+        order: 1; /* sous le champ et le bouton */
+        flex-basis: 100%;
+        margin: 2px 0 0;
+        font-size: 12px;
+        line-height: 1.4;
+        color: var(--mute);
+      }
+      .chg .copy {
+        height: 34px;
+      }
+      .chg .copy.on {
+        height: 34px;
+        background: var(--court-solid);
+        border-color: transparent;
+        color: #fff;
+      }
       .day.out {
         opacity: 0.38;
       }
@@ -1397,7 +1467,12 @@
       </div>
       <div class="md">
         <h4>Confidentialité</h4>
-        <p>Aucun cookie, aucune publicité, aucun formulaire.</p>
+        <p>
+          Aucun cookie, aucune publicité.
+          <!-- affiché seulement si CONFIG.REPORT est activé -->
+          <span id="privReport" hidden>Le formulaire « Informer d’un report de match » n’envoie rien au site&nbsp;:
+          il prépare un message que vous partagez vous-même (WhatsApp, SMS…).</span>
+        </p>
         <p>
           Mesure d'audience anonyme avec
           <a href="https://www.goatcounter.com" target="_blank" rel="noopener noreferrer">GoatCounter</a>&nbsp;:
@@ -1543,6 +1618,8 @@
           SEASON_END: "2027-07-01T00:00:00+02:00",
           HOME_KEYS: ["grosmaire", "jean colin", "jean corlin", "coubron"],
           CACHE_MIN: 5,
+          // « Informer d'un report de match » dans la fiche d'un match : à activer (true) pour les matchs retour
+          REPORT: false,
         };
         const JOURS = ["Dim.", "Lun.", "Mar.", "Mer.", "Jeu.", "Ven.", "Sam."];
         const $ = (id) => document.getElementById(id);
@@ -2132,6 +2209,88 @@
           };
           return b;
         }
+        // « Signaler un changement » : un capitaine indique la nouvelle date (même heure), puis l'envoie
+        // par la fenêtre de partage du téléphone (il choisit lui-même le destinataire)
+        // avec le lien de l'événement dans Google Agenda, pour le modifier vite
+        const evChangeText = (m, when) =>
+          [
+            "🔁 *Report de match*",
+            icon(m) + " " + m.title,
+            "Avant : " + LONG.format(m.start) + " · " + hm(m.start),
+            "Après : " + LONG.format(when) + " · " + hm(when),
+            ...(m.gcal ? ["", "Modifier dans Google Agenda :", m.gcal] : []),
+          ].join("\n");
+        function changeEv(m, article) {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "chg-link";
+          b.textContent = "Informer d’un report de match";
+          b.setAttribute("aria-expanded", "false");
+          b.onclick = () => {
+            let f = article.querySelector(".chg");
+            if (f) {
+              f.remove();
+              b.setAttribute("aria-expanded", "false");
+              return;
+            }
+            track("signaler-changement");
+            f = document.createElement("form");
+            f.className = "chg";
+            const field = (label, type, value) => {
+              const l = document.createElement("label");
+              const i = document.createElement("input");
+              i.type = type;
+              i.value = value;
+              i.required = true;
+              l.append(label, i);
+              f.append(l);
+              return i;
+            };
+            // seulement la date : l'heure du match ne change pas
+            const d = field("Nouvelle date", "date", ymd(m.start));
+            // le message ne va qu'au responsable du site : ni l'adversaire ni la FSGT ne sont prévenus
+            const note = document.createElement("p");
+            note.className = "chg-note";
+            note.textContent =
+              "Ce message sert seulement à mettre à jour le calendrier VSVC. " +
+              "Il ne prévient ni l'équipe adverse ni la FSGT : le report doit être convenu avec le capitaine adverse.";
+            f.append(note);
+            const send = document.createElement("button");
+            send.className = "copy on";
+            send.textContent = canShare ? "Envoyer" : "Copier le message";
+            const cancel = document.createElement("button");
+            cancel.type = "button";
+            cancel.className = "copy";
+            cancel.textContent = "Annuler";
+            cancel.onclick = () => {
+              f.remove();
+              b.setAttribute("aria-expanded", "false");
+              b.focus();
+            };
+            f.append(send, cancel);
+            f.onsubmit = async (e) => {
+              e.preventDefault();
+              const when = new Date(d.value + "T" + pad(m.start.getHours()) + ":" + pad(m.start.getMinutes()));
+              if (isNaN(when)) return;
+              const text = evChangeText(m, when);
+              if (canShare) {
+                try {
+                  await navigator.share({ text });
+                  return;
+                } catch (err) {
+                  if (err.name === "AbortError") return; // partage annulé
+                }
+              }
+              const ok = await copyText(text);
+              send.textContent = ok ? "Copié ✓" : "Copie impossible";
+              setTimeout(() => (send.textContent = canShare ? "Envoyer" : "Copier le message"), 2000);
+            };
+            article.append(f);
+            b.setAttribute("aria-expanded", "true");
+            d.focus();
+          };
+          return b;
+        }
         function openDetail(day, list) {
           const dlg = $("mDetail");
           const body = $("mdBody");
@@ -2168,13 +2327,26 @@
               t.textContent = icon(m) + " " + m.title;
               a.append(t, p("", (m.home ? "Domicile" : "Extérieur") + " · " + hm(m.start) + (m.end ? " – " + hm(m.end) : "")));
               if (m.loc) a.append(locLine(m.loc));
-              if (m.poolName) a.append(p("mu", m.poolName));
+              // poule : la ligne elle-même ouvre la page de la poule sur le site FSGT
+              if (m.poolName && m.pool) {
+                const e = document.createElement("p");
+                e.className = "mu";
+                const l = document.createElement("a");
+                l.className = "loc";
+                l.href = "https://www.volleyfsgtidf.org/calendriers.php?g=" + m.pool;
+                l.target = "_blank";
+                l.rel = "noopener noreferrer";
+                l.textContent = "🏆 " + m.poolName + " ↗";
+                l.onclick = () => track("clic-poule");
+                e.append(l);
+                a.append(e);
+              } else if (m.poolName) a.append(p("mu", "🏆 " + m.poolName));
               if (m.moved) a.append(p("warn", "⚠️ Match décalé" + (m.fsgtDate ? " · date FSGT : " + m.fsgtDate : "")));
-              const row = links([
-                ["Poule FSGT ↗", m.pool && "https://www.volleyfsgtidf.org/calendriers.php?g=" + m.pool, "clic-poule"],
-                ["Google Agenda ↗", m.gcal, "clic-agenda"],
-              ]);
+              // un seul bouton : Partager ; « Signaler » en petit lien pour les capitaines
+              const row = links([]);
+              row.classList.add("md-actions"); // Partager à gauche, « report » à droite
               row.append(shareEv(m));
+              if (CONFIG.REPORT && (m.end || m.start) >= new Date()) row.append(changeEv(m, a));
               a.append(row);
             }
             body.append(a);
@@ -2194,6 +2366,7 @@
           }
         });
         $("legalBtn").onclick = () => $("mLegal").showModal();
+        $("privReport").hidden = !CONFIG.REPORT;
 
         /* ===== Installer l'appli (écran d'accueil) =====
            Android / ordinateur (Chrome, Edge…) : le bouton ouvre la fenêtre d'installation du système.
