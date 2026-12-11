@@ -46,7 +46,7 @@ L'image de partage (`og.jpg`) et l'adresse de la page sont écrites en dur dans 
 à changer si le domaine change. WhatsApp garde les aperçus en cache par lien : pour tester une nouvelle image, partager `https://vsvc.fr/?v=2`.
 
 L'icône (`icons/icon-*.png`) est dessinée en HTML dans `icons/source.html` : l'ouvrir dans Chrome et faire une capture 512 × 512.
-La version Android à fond plein (`icons/icon-maskable-*.png`, que le téléphone découpe à sa forme) se fait de même avec `icons/maskable-source.html`.
+La version à fond plein pour Android (`icons/icon-maskable-*.png`, que le téléphone découpe à sa forme) et iPhone (`icons/icon-apple-180.png`, réduction de la version 512) se fait de même avec `icons/maskable-source.html`.
 L'image de partage reprend l'en-tête du site en style VSVC VI sombre : lancer `python3 -m http.server` à la racine du dépôt,
 ouvrir `http://localhost:8000/icons/og-source.html` dans une fenêtre de 1200 × 630 et faire une capture.
 Le ballon est l'emoji 🏐 de Noto Emoji (Apache 2.0).
