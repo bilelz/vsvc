@@ -640,6 +640,22 @@
         color: var(--mute);
         margin: 8px 0;
       }
+      /* « Prochain match : … » sous une semaine vide : lien vers sa semaine */
+      .box .empty .next {
+        display: block;
+        margin-top: 6px;
+        padding: 0;
+        border: 0;
+        background: none;
+        font: inherit;
+        font-weight: 600;
+        color: var(--ink, inherit);
+        text-align: left;
+        cursor: pointer;
+      }
+      .box .empty .next:hover {
+        text-decoration: underline;
+      }
       /* Copier : discret, en haut à droite de l'encart */
       .copy {
         flex: none;
@@ -849,6 +865,22 @@
         border-radius: 10px;
         cursor: pointer;
         transition: background-color 0.2s;
+      }
+      /* même jour que la ligne au-dessus : pas de séparateur, date masquée */
+      .box li.same {
+        border-top-width: 0;
+      }
+      .box li.same .d {
+        visibility: hidden;
+      }
+      /* match déjà joué : estompé */
+      .box li.past {
+        opacity: 0.45;
+        transition: opacity 0.2s, background-color 0.2s;
+      }
+      .box li.past:hover,
+      .box li.past:focus-visible {
+        opacity: 0.8;
       }
       /* Chevron : signale que la ligne ouvre une fiche */
       .box li.pick::after {
@@ -1515,6 +1547,12 @@
         }
 
         /* ===== Récap ===== */
+        function startOfWeek(d) {
+          const t = new Date(d);
+          t.setHours(0, 0, 0, 0);
+          t.setDate(t.getDate() - ((t.getDay() + 6) % 7));
+          return t;
+        }
         function mondayOf(offset) {
           const t = new Date();
           t.setHours(0, 0, 0, 0);
@@ -1549,14 +1587,19 @@
           const from = state.d ? today : mondayOf(state.w);
           const to = new Date(from);
           to.setDate(from.getDate() + (state.d ? 1 : 7));
+          const sun = new Date(to);
+          sun.setDate(to.getDate() - 1);
           return {
             head: state.d
               ? `VSVC – aujourd'hui ${dm(today)}`
               : `VSVC – semaine du ${dm(from)}`,
+            // les dates de la semaine affichée, pour ne pas la confondre avec la semaine en cours
             empty: state.d
               ? "Aucun match aujourd'hui"
-              : "Aucun match cette semaine 🎉",
+              : `Aucun match du ${JOURS[from.getDay()].toLowerCase()} ${dm(from)} au ${JOURS[sun.getDay()].toLowerCase()} ${dm(sun)}`,
             list: events.filter((m) => m.start >= from && m.start < to),
+            // si la période est vide : le prochain match après elle
+            next: events.find((m) => m.start >= to && !m.cancelled),
           };
         }
 
@@ -1584,13 +1627,37 @@
             p.className = "empty";
             p.style.display = "block";
             p.textContent = s.empty;
+            if (s.next) {
+              // « Prochain match : sam. 19/12 · VSVC 1 – … » : ouvre la semaine de ce match
+              const n = s.next;
+              const b = document.createElement("button");
+              b.type = "button";
+              b.className = "next";
+              b.textContent = `Prochain match : ${JOURS[n.start.getDay()].toLowerCase()} ${dm(n.start)} · ${n.title} →`;
+              b.onclick = () =>
+                go({
+                  team: "",
+                  d: false,
+                  w: Math.round((startOfWeek(n.start) - mondayOf(0)) / (7 * DAY)), // écart en semaines (arrondi : heure d’été)
+                });
+              p.append(b);
+            }
             ul.append(p);
           }
+          // comme la vue Planning de Google Agenda : la date une seule fois par jour,
+          // un séparateur seulement entre deux jours ; les matchs déjà joués sont estompés
+          const now = new Date();
+          let prevDay = "";
           for (const m of s.list) {
             const li = document.createElement("li");
             const d = document.createElement("span");
             d.className = "d";
             d.textContent = `${JOURS[m.start.getDay()]} ${dm(m.start)}`;
+            const day = ymd(m.start);
+            const sameDay = day === prevDay;
+            prevDay = day;
+            if (sameDay) d.setAttribute("aria-hidden", "true"); // date gardée pour l'alignement, mais invisible
+            const past = (m.end || m.start) < now;
             const i = document.createElement("span");
             i.className = "ic";
             i.textContent = icon(m);
@@ -1607,7 +1674,7 @@
               t.append(a);
             }
             li.append(d, i, t);
-            li.className = "pick";
+            li.className = "pick" + (sameDay ? " same" : "") + (past ? " past" : "");
             li.tabIndex = 0;
             li.setAttribute("role", "button");
             li.setAttribute("aria-haspopup", "dialog");
@@ -1634,7 +1701,9 @@
           shareText = [
             `🏐 *${s.head}*`,
             "",
-            ...(s.list.length ? s.list.map(lineText) : [s.empty]),
+            ...(s.list.length
+              ? s.list.map(lineText)
+              : [s.empty, ...(s.next ? ["", "Prochain match :", lineText(s.next)] : [])]),
           ].join("\n");
           $("today").setAttribute("aria-pressed", !state.team && state.d);
           $("week").setAttribute(
