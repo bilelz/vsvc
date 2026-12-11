@@ -460,8 +460,9 @@
         padding: 16px max(4vw, 16px) 0;
       }
       .nav {
+        margin-top: 8px;
         display: grid;
-        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.6fr) minmax(0, 1fr);
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) minmax(0, 1fr);
         gap: 6px;
       }
       .nav button {
@@ -472,9 +473,35 @@
       }
       /* Barre des équipes : segments en ligne, défilement horizontal sur mobile */
       .teams-wrap {
-        margin-top: 8px;
+        position: relative;
+        margin-top: 0;
         border-radius: 999px;
         overflow: hidden;
+      }
+      /* ombres intérieures sur le(s) bord(s) où la liste des équipes continue */
+      .teams-wrap::before,
+      .teams-wrap::after {
+        content: "";
+        position: absolute;
+        z-index: 1;
+        top: 0;
+        bottom: 0;
+        width: 44px;
+        pointer-events: none;
+        opacity: 0;
+        transition: opacity 0.2s;
+      }
+      .teams-wrap::before {
+        left: 0;
+        background: linear-gradient(to right, light-dark(rgb(15 30 80 / 0.32), rgb(0 0 0 / 0.85)), transparent);
+      }
+      .teams-wrap::after {
+        right: 0;
+        background: linear-gradient(to left, light-dark(rgb(15 30 80 / 0.32), rgb(0 0 0 / 0.85)), transparent);
+      }
+      .teams-wrap.sh-l::before,
+      .teams-wrap.sh-r::after {
+        opacity: 1;
       }
       .teams {
         display: flex;
@@ -710,6 +737,8 @@
       }
       .box-foot {
         display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
         justify-content: flex-end;
         margin-top: 12px;
       }
@@ -724,15 +753,15 @@
       }
     </style>
     <main>
-      <div class="nav" role="group" aria-label="Période">
-        <button id="prev">‹ Préc.</button><button id="today">Auj.</button
-        ><button id="week">Cette semaine</button
-        ><button id="next">Suiv. ›</button>
-      </div>
+      <!-- d'abord l'équipe (quoi), puis la semaine (quand), juste au-dessus de la liste -->
       <div class="teams-wrap glass">
         <div class="teams" id="team" role="group" aria-label="Prochains matchs d'une équipe">
           <span class="ph">Équipes…</span>
         </div>
+      </div>
+      <div class="nav" role="group" aria-label="Période">
+        <button id="prev">‹ Préc.</button><button id="week">Cette semaine</button
+        ><button id="next">Suiv. ›</button>
       </div>
       <section class="box glass wait" id="box" aria-live="polite">
         <div class="box-head">
@@ -743,6 +772,8 @@
         </div>
         <ul id="list"></ul>
         <div class="box-foot">
+          <!-- jours de match, semaine en cours : récap des matchs du jour (terrains pris le soir) -->
+          <button class="copy" id="shareToday" hidden>🏐 Partager les matchs du jour</button>
           <button class="copy" id="copy" title="Copier le récap (WhatsApp…)">
             <svg class="ic-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6.5A2.5 2.5 0 0 1 7.5 4H15"/></svg>
             <svg class="ic-share" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4"/><path d="M8 10H6.5A2.5 2.5 0 0 0 4 12.5v6A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5v-6a2.5 2.5 0 0 0-2.5-2.5H16"/></svg>
@@ -870,6 +901,32 @@
         border-radius: 10px;
         cursor: pointer;
         transition: background-color 0.2s;
+      }
+      /* match d'aujourd'hui : ligne en surbrillance et badge « Match day » */
+      .box li.today {
+        background: color-mix(in srgb, var(--court-solid) 12%, transparent);
+      }
+      /* le nom des équipes n'est jamais coupé : si la place manque, le badge passe dessous */
+      .box li.today .mt {
+        flex-wrap: wrap;
+        row-gap: 3px;
+      }
+      .box li.today .mday {
+        flex: none;
+        align-self: center;
+        padding: 0 8px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 700;
+        line-height: 19px;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: #fff;
+        background: var(--court-solid);
+      }
+      [data-style="vi"] .box li.today .mday {
+        font-style: italic;
+        background: linear-gradient(90deg, #ff2e88, #ff8a3d);
       }
       /* même jour que la ligne au-dessus : pas de séparateur, date masquée */
       .box li.same {
@@ -1009,6 +1066,15 @@
         letter-spacing: 0.02em;
         color: var(--mute);
       }
+      /* style VI : texte du bas de page et mentions légales lisibles devant le décor (soleil, filet) */
+      [data-style="vi"] footer {
+        color: var(--ink);
+        text-shadow: 0 0 6px light-dark(rgb(255 255 255 / 0.8), rgb(20 4 30 / 0.9));
+      }
+      [data-style="vi"] footer .prefs button,
+      [data-style="vi"] footer .install-ios {
+        text-shadow: none; /* les boutons ont déjà leur fond */
+      }
       /* style VI : le décor (soleil, filet) passe derrière, la légende doit rester lisible */
       [data-style="vi"] .pref-cap {
         color: var(--ink);
@@ -1045,7 +1111,7 @@
       }
       .legal-btn {
         display: block;
-        margin: 18px auto 0;
+        margin: 6px auto 0;
         padding: 4px 2px;
         border: 0;
         background: none;
@@ -1113,6 +1179,10 @@
       }
       .md-links:empty {
         display: none;
+      }
+      /* fiche d'un jour du calendrier : « Partager la journée » sous les matchs */
+      .day-share {
+        margin-top: 14px;
       }
       /* « Informer d’un report de match » : petit lien discret en bas de la fiche */
       /* fiche d'un match : une seule ligne d'actions, Partager à gauche, « report » à droite */
@@ -1324,7 +1394,7 @@
         border: 0;
         border-radius: 999px;
         background: none;
-        color: var(--mute);
+        color: color-mix(in srgb, var(--ink) 78%, transparent);
         font-size: 13px;
         font-weight: 600;
         cursor: pointer;
@@ -1365,13 +1435,20 @@
         transition: background 0.4s;
       }
       .theme-sw[aria-checked="true"] {
+        /* fond indigo assez clair : le rond sombre s'en détache */
         background: linear-gradient(160deg, var(--sheen), transparent 50%),
-          linear-gradient(90deg, rgb(80 90 190 / 0.9), rgb(25 30 80 / 0.95));
+          linear-gradient(90deg, rgb(120 130 235 / 0.95), rgb(75 85 190 / 0.95));
       }
       .theme-sw > svg {
         width: 14px;
         height: 14px;
-        opacity: 0.9;
+        opacity: 1;
+        filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.35));
+      }
+      /* mode clair : la lune (côté sombre) en bleu nuit, lisible sur le fond pâle */
+      .theme-sw:not([aria-checked="true"]) > svg {
+        color: #26306e;
+        filter: none;
       }
       .theme-sw .knob {
         position: absolute;
@@ -1394,11 +1471,12 @@
       }
       .theme-sw[aria-checked="true"] .knob {
         transform: translateX(32px);
-        background: linear-gradient(160deg, #3a4470, #1c2240);
+        background: linear-gradient(160deg, #1c2244, #0a0e24);
         color: #ffd977;
         box-shadow:
-          inset 0 1px 0 rgb(255 255 255 / 0.25),
-          0 2px 8px rgb(0 0 0 / 0.4);
+          0 0 0 1.5px rgb(255 255 255 / 0.55),
+          inset 0 1px 0 rgb(255 255 255 / 0.2),
+          0 2px 8px rgb(0 0 0 / 0.45);
       }
       .theme-sw:active .knob {
         width: 34px;
@@ -1516,6 +1594,8 @@
         >volleyfsgtidf.org</a
       >
       · décalages gérés par les capitaines
+      <!-- mentions légales, au-dessus des réglages (style, thème) et de l'installation -->
+      <button class="legal-btn" id="legalBtn" aria-haspopup="dialog">Mentions légales · Confidentialité</button>
       <!-- Réglages : style et thème -->
       <div class="prefs">
         <div class="pref">
@@ -1543,8 +1623,6 @@
       <p class="install-ios" id="installIos" hidden>
         Touchez <b>Partager</b> <span aria-hidden="true">⬆️</span> puis <b>Sur l'écran d'accueil</b>.
       </p>
-      <!-- tout en bas -->
-      <button class="legal-btn" id="legalBtn" aria-haspopup="dialog">Mentions légales · Confidentialité</button>
     </footer>
 
     <script>
@@ -1872,8 +1950,16 @@
               a.textContent = "· " + shortTown(m.town);
               t.append(a);
             }
+            // match d'aujourd'hui (non annulé) : ligne en surbrillance et badge « Match day »
+            const isToday = !m.cancelled && day === ymd(now);
+            if (isToday) {
+              const bd = document.createElement("span");
+              bd.className = "mday";
+              bd.textContent = "Match day";
+              t.append(bd);
+            }
             li.append(d, i, t);
-            li.className = "pick" + (sameDay ? " same" : "") + (past ? " past" : "");
+            li.className = "pick" + (sameDay ? " same" : "") + (past ? " past" : "") + (isToday ? " today" : "");
             li.tabIndex = 0;
             li.setAttribute("role", "button");
             li.setAttribute("aria-haspopup", "dialog");
@@ -1895,6 +1981,10 @@
               [...events].reverse().find((x) => x.pool && re.test(x.raw));
             pool = m ? m.pool : "";
           }
+          // « Partager » le récap : seulement s'il y a des matchs dans la liste
+          $("copy").hidden = !s.list.length;
+          // « Partager les matchs du jour » : vue de la semaine en cours, un jour où un match (non annulé) se joue
+          $("shareToday").hidden = !(!state.team && state.w === 0 && todayHasMatch());
           $("rank").hidden = !pool;
           if (pool) $("rank").href = "https://www.volleyfsgtidf.org/calendriers.php?g=" + pool + "#bas";
           shareText = [
@@ -1904,7 +1994,6 @@
               ? s.list.map(lineText)
               : [s.empty, ...(s.next ? ["", "Prochain match :", lineText(s.next)] : [])]),
           ].join("\n");
-          $("today").setAttribute("aria-pressed", !state.team && state.d);
           $("week").setAttribute(
             "aria-pressed",
             !state.team && !state.d && state.w === 0,
@@ -1937,8 +2026,8 @@
         function readHash() {
           const h = decodeURIComponent(location.hash.slice(1));
           state = { w: 0, d: false, team: "" };
-          if (h === "aujourdhui") state.d = true;
-          else if (/^semaine[+-]\d+$/.test(h))
+          // (l'ancien lien #aujourdhui ouvre simplement la semaine)
+          if (/^semaine[+-]\d+$/.test(h))
             state.w = parseInt(h.slice(7), 10);
           else if (h) {
             // #1, #a (et les anciens liens #equipe-vsvc-1)
@@ -1947,8 +2036,6 @@
               [...teamLabels.keys()]
                 .find((v) => v && v.toLowerCase() === want) || "";
           }
-          // sans ancre : « auj. » si un match s'y joue, sinon la semaine
-          else state.d = todayHasMatch();
         }
 
         /* ===== Actions ===== */
@@ -1969,11 +2056,15 @@
             team: "",
           });
         $("week").onclick = () => go({ w: 0, d: false, team: "" });
-        $("today").onclick = () => go({ w: 0, d: true, team: "" });
         const fade = () => {
           const t = $("team");
-          t.classList.toggle("fl-l", t.scrollLeft > 2);
-          t.classList.toggle("fl-r", t.scrollLeft + t.clientWidth < t.scrollWidth - 2);
+          const l = t.scrollLeft > 2;
+          const r = t.scrollLeft + t.clientWidth < t.scrollWidth - 2;
+          t.classList.toggle("fl-l", l);
+          t.classList.toggle("fl-r", r);
+          // ombres du cadre : montrent qu'il reste des équipes à faire défiler
+          t.parentElement.classList.toggle("sh-l", l);
+          t.parentElement.classList.toggle("sh-r", r);
         };
         $("team").addEventListener("scroll", fade, { passive: true });
         window.addEventListener("resize", fade);
@@ -2036,6 +2127,36 @@
           const ok = await copyText(text);
           $("copyTxt").textContent = ok ? "Copié" : "Copie impossible";
           $("copy").classList.toggle("done", ok);
+        };
+
+        // Récap des matchs d'un jour (« 🏐 VSVC – aujourd'hui 11/12 » puis une ligne par match)
+        const dayMatches = (day) => events.filter((m) => m.start.toDateString() === day.toDateString());
+        const dayText = (day) => {
+          const isToday = day.toDateString() === new Date().toDateString();
+          return [
+            `🏐 *VSVC – ${isToday ? "aujourd'hui " + dm(day) : LONG.format(day)}*`,
+            "",
+            ...dayMatches(day).map(lineText),
+          ].join("\n");
+        };
+        // partage (fenêtre du téléphone) ou copie, avec un retour sur le bouton
+        async function shareOrCopy(btn, text) {
+          if (canShare) {
+            try {
+              await navigator.share({ text });
+              return;
+            } catch (e) {
+              if (e.name === "AbortError") return; // partage annulé
+            }
+          }
+          const label = btn.textContent;
+          const ok = await copyText(text);
+          btn.textContent = ok ? "Copié ✓" : "Copie impossible";
+          setTimeout(() => (btn.textContent = label), 2000);
+        }
+        $("shareToday").onclick = () => {
+          track("partage-jour");
+          shareOrCopy($("shareToday"), dayText(new Date()));
         };
 
         /* ===== Calendrier du mois ===== */
@@ -2121,7 +2242,7 @@
             }
             b.append(n, evs);
             const day = new Date(d);
-            if (list.length) b.onclick = () => openDetail(day, list);
+            if (list.length) b.onclick = () => openDetail(day, list, true);
             grid.append(b);
           }
         }
@@ -2190,10 +2311,12 @@
           return L.join("\n");
         };
         function shareEv(m) {
+          // fiche d'un match : « Partager le match » (à côté de « Partager la journée ») ; autres événements : « Partager »
+          const label = m.info ? "🔗 Partager" : "🔗 Partager le match";
           const b = document.createElement("button");
           b.type = "button";
           b.className = "copy";
-          b.textContent = "🔗 Partager";
+          b.textContent = label;
           b.onclick = async () => {
             track("partage-match");
             // le lien est déjà dans le texte : pas de « url » à part (sinon certaines applis le doublent)
@@ -2208,7 +2331,7 @@
             }
             const ok = await copyText(text);
             b.textContent = ok ? "Copié ✓" : "Copie impossible";
-            setTimeout(() => (b.textContent = "🔗 Partager"), 2000);
+            setTimeout(() => (b.textContent = label), 2000);
           };
           return b;
         }
@@ -2294,7 +2417,7 @@
           };
           return b;
         }
-        function openDetail(day, list) {
+        function openDetail(day, list, wholeDay = false) {
           const dlg = $("mDetail");
           const body = $("mdBody");
           body.textContent = "";
@@ -2353,6 +2476,18 @@
               a.append(row);
             }
             body.append(a);
+          }
+          // fiche d'un jour du calendrier : partager les matchs de la journée
+          if (wholeDay && dayMatches(day).length) {
+            const b = document.createElement("button");
+            b.type = "button";
+            b.className = "copy day-share";
+            b.textContent = "🏐 Partager la journée";
+            b.onclick = () => {
+              track("partage-jour");
+              shareOrCopy(b, dayText(day));
+            };
+            body.append(b);
           }
           if (!dlg.open) dlg.showModal();
           // fiche d'un seul événement : son lien direct est posé dans l'adresse,
@@ -2492,7 +2627,7 @@
             fade();
             // lien partagé vers un événement : mémorisé avant render(), qui nettoie l'adresse
             const shared = decodeURIComponent(location.hash.slice(1));
-            if (fresh) state = { w: 0, d: todayHasMatch(), team: "" };
+            if (fresh) state = { w: 0, d: false, team: "" };
             else readHash();
             render();
             const ev = !fresh && evFromHash(shared);
