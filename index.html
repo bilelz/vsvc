@@ -2372,7 +2372,7 @@
         $("privReport").hidden = !REPORT;
 
         /* ===== Installer l'appli (écran d'accueil) =====
-           Android / ordinateur (Chrome, Edge…) : le bouton ouvre la fenêtre d'installation du système.
+           Android (Chrome, Samsung Internet…) : le bouton ouvre la fenêtre d'installation du système.
            iPhone / iPad : pas d'installation possible depuis la page, le bouton affiche la marche à suivre.
            Rien n'est affiché si le site est déjà ouvert comme appli, ni dans les navigateurs sans installation. */
         {
@@ -2384,7 +2384,9 @@
           // les navigateurs intégrés (WhatsApp, Instagram…) n'ont pas « Safari/ » et ne savent pas installer
           const iosCanInstall = ios && /Safari\//.test(ua);
           let prompt = null;
-          const show = (on) => ($("install").parentElement.hidden = !on || installed());
+          // seulement sur téléphone et tablette (Android, iPhone, iPad) : sur ordinateur, c'est déroutant
+          const mobile = ios || /Android/i.test(ua);
+          const show = (on) => ($("install").parentElement.hidden = !on || !mobile || installed());
           addEventListener("beforeinstallprompt", (e) => {
             e.preventDefault(); // le bouton du site remplace la bannière du navigateur
             prompt = e;
