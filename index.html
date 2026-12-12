@@ -2302,10 +2302,12 @@
             (a, b) => favs.has(b) - favs.has(a) || a.localeCompare(b, "fr", { numeric: true }),
           );
           $("team").textContent = "";
-          // « Tout le club » : la vue d'ensemble, toujours en premier
+          // « Tous » : la vue d'ensemble (tout le club), toujours en premier
           const all = document.createElement("button");
           all.dataset.t = "";
-          all.textContent = "Tout le club";
+          all.textContent = "Tous";
+          all.title = "Tous les matchs du club";
+          all.setAttribute("aria-label", "Tous les matchs du club");
           $("team").append(all);
           // pastille « ★ Mes équipes » ensuite, à partir de deux équipes suivies
           // (avec une seule, l'équipe elle-même est déjà en tête, marquée ★)
