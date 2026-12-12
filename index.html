@@ -1072,16 +1072,22 @@
         position: absolute;
         right: 10px;
         top: 50%;
-        width: 7px;
-        height: 7px;
-        border: solid var(--mute);
-        border-width: 2px 2px 0 0;
+        /* en couleur d'accent, bien visible : la ligne se touche */
+        width: 9px;
+        height: 9px;
+        border: solid var(--court);
+        border-width: 2.5px 2.5px 0 0;
         transform: translateY(-50%) rotate(45deg);
-        opacity: 0.6;
+        opacity: 0.85;
         transition: transform 0.2s, opacity 0.2s;
       }
       .box li.pick:hover {
         background: var(--glass-hi);
+      }
+      /* au toucher (mobile) : la ligne se teinte, comme une liste d'appli */
+      .box li.pick:active {
+        background: color-mix(in srgb, var(--court-solid) 14%, transparent);
+        transition: none;
       }
       .box li.pick:hover::after {
         opacity: 1;
