@@ -462,8 +462,51 @@
       .nav {
         margin-top: 8px;
         display: grid;
-        grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) minmax(0, 1fr);
+        /* « quand » : flèches ‹ › autour de la période affichée */
+        grid-template-columns: 56px minmax(0, 1fr) 56px;
         gap: 6px;
+      }
+      .nav #prev,
+      .nav #next {
+        display: grid;
+        place-items: center;
+      }
+      .nav #prev svg,
+      .nav #next svg {
+        width: 22px;
+        height: 22px;
+      }
+      /* période : simple libellé entre les flèches ; hors de la vue de départ, « ↺ » pour y revenir */
+      .nav #week,
+      .nav #week[aria-pressed="true"],
+      [data-style="vi"] .nav #week[aria-pressed="true"] {
+        background: none;
+        border-color: transparent;
+        box-shadow: none;
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+        color: var(--ink);
+        font-size: 16px;
+        font-weight: 700;
+      }
+      /* hors de la vue de départ : la période + « Revenir à cette semaine » en dessous, en clair */
+      .nav #week {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        line-height: 1.15;
+      }
+      .nav #week .back {
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--court);
+        text-decoration: underline;
+        text-underline-offset: 2px;
+        text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+      }
+      .nav #week[aria-pressed="true"] {
+        cursor: default;
       }
       .nav button {
         padding: 0 4px;
@@ -592,6 +635,27 @@
           transform 0.25s var(--spring),
           background-color 0.2s,
           color 0.2s;
+      }
+      /* équipes suivies : étoile dans la barre, les lignes et le bouton « Suivie » */
+      .star {
+        margin-right: 4px;
+        color: #f5b400;
+        font-weight: 700;
+      }
+      [data-style="vi"] .star {
+        color: #ffb347;
+      }
+      .box .mt .star {
+        flex: none;
+        margin-right: 0;
+      }
+      .box li.fav .tt {
+        font-weight: 700;
+        color: var(--ink);
+      }
+      .copy.fav.on {
+        color: light-dark(#a86f00, #ffc53d);
+        border-color: color-mix(in srgb, #f5b400 55%, transparent);
       }
       .teams button small {
         font-size: 0.85em;
@@ -809,13 +873,15 @@
         </button>
       </div>
       <div class="nav" role="group" aria-label="Période">
-        <button id="prev">‹ Préc.</button><button id="week">Cette semaine</button
-        ><button id="next">Suiv. ›</button>
+        <button id="prev" aria-label="Semaine précédente"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button
+        ><button id="week">Cette semaine</button
+        ><button id="next" aria-label="Semaine suivante"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
       </div>
       <section class="box glass wait" id="box" aria-live="polite">
         <div class="box-head">
           <h2 id="title">Chargement…</h2>
           <div class="acts">
+            <button class="copy fav" id="fav" type="button" hidden></button>
             <a class="copy" id="rank" target="_blank" rel="noopener noreferrer" title="Classement de la poule sur le site FSGT" hidden>Classement ↗</a>
           </div>
         </div>
@@ -1181,6 +1247,7 @@
       .legal-btn:hover {
         color: var(--ink);
       }
+      #dbTitle:focus,
       #lgTitle:focus {
         outline: none;
       }
@@ -1398,6 +1465,26 @@
         font-size: 13px;
         color: var(--mute);
       }
+      /* menu de test */
+      .db-note {
+        margin: 4px 0 12px;
+        font-size: 14px;
+        color: var(--mute);
+      }
+      .db-opt {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 0;
+        border-top: 1px solid var(--edge);
+        font-size: 16px;
+        cursor: pointer;
+      }
+      .db-opt input {
+        width: 20px;
+        height: 20px;
+        accent-color: var(--court);
+      }
       /* Mobile : les matchs deviennent des points de couleur */
       @media (max-width: 600px) {
         .mcal {
@@ -1603,6 +1690,16 @@
       </div>
       <div id="mdBody"></div>
     </dialog>
+    <!-- menu caché : 5 touchers rapides sur le bouton clair/sombre -->
+    <dialog class="sheet" id="mDebug" aria-labelledby="dbTitle">
+      <div class="md-head">
+        <strong id="dbTitle" tabindex="-1" autofocus>Options de test</strong>
+        <button class="md-x" id="dbClose" aria-label="Fermer">✕</button>
+      </div>
+      <p class="db-note">Fonctions pas encore livrées, activées seulement sur cet appareil. La page se recharge.</p>
+      <label class="db-opt"><input type="checkbox" data-f="report" /> Informer d'un report de match</label>
+      <label class="db-opt"><input type="checkbox" data-f="fav" /> Équipes suivies (★)</label>
+    </dialog>
     <dialog class="sheet" id="mLegal" aria-labelledby="lgTitle">
       <div class="md-head">
         <strong id="lgTitle" tabindex="-1" autofocus>Mentions légales</strong>
@@ -1647,7 +1744,8 @@
           Un bloqueur de publicité suffit à ne pas être compté.
         </p>
         <p>
-          Votre choix de thème est enregistré uniquement dans votre navigateur&nbsp;; la liste des matchs
+          Vos réglages d'affichage sont enregistrés uniquement dans votre navigateur<span id="privFav" hidden>,
+          comme les équipes que vous suivez (★)</span>&nbsp;; la liste des matchs
           y est gardée 5 minutes pour éviter de la recharger.
         </p>
         <p>
@@ -1785,9 +1883,18 @@
           // « Informer d'un report de match » dans la fiche d'un match : à activer (true) pour les matchs retour ;
           // en attendant, vsvc.fr/?report l'active seulement pour qui ouvre ce lien
           REPORT: false,
+          // équipes suivies (☆ Suivre, ★ dans la barre et la semaine, « ★ Mes équipes ») : à activer (true) pour Noël
+          FAV: false,
         };
-        // report de match : activé pour tous (CONFIG.REPORT) ou seulement pour qui ouvre vsvc.fr/?report (test)
-        const REPORT = CONFIG.REPORT || new URLSearchParams(location.search).has("report");
+        // options de test de cet appareil : menu caché (5 touchers rapides sur clair/sombre)
+        let flags = {};
+        try {
+          flags = JSON.parse(localStorage.getItem("vsvc-flags") || "{}");
+        } catch (e) {}
+        const params = new URLSearchParams(location.search);
+        // activé pour tous (CONFIG), ou pour soi seul : lien vsvc.fr/?report, ?fav, ou menu de test
+        const REPORT = CONFIG.REPORT || params.has("report") || !!flags.report;
+        const FAV = CONFIG.FAV || params.has("fav") || !!flags.fav;
         const JOURS = ["Dim.", "Lun.", "Mar.", "Mer.", "Jeu.", "Ven.", "Sam."];
         const $ = (id) => document.getElementById(id);
         const pad = (n) => String(n).padStart(2, "0");
@@ -1929,12 +2036,13 @@
         function selection() {
           const today = new Date();
           today.setHours(0, 0, 0, 0);
-          if (state.team) {
-            const re = teamRe(state.team);
+          const weekly = byWeek();
+          if (state.team && !weekly) {
+            const of = teamFilter(state.team);
             return {
-              head: `${teamLabels.get(state.team) || state.team} – prochains matchs`,
+              head: `${whoName(state.team)} – prochains matchs`,
               empty: "Aucun match à venir",
-              list: events.filter((m) => m.start >= today && re.test(m.raw)),
+              list: events.filter((m) => m.start >= today && of(m)),
             };
           }
           const from = state.d ? today : mondayOf(state.w);
@@ -1942,17 +2050,19 @@
           to.setDate(from.getDate() + (state.d ? 1 : 7));
           const sun = new Date(to);
           sun.setDate(to.getDate() - 1);
+          // semaine parcourue avec ‹ › : seulement les matchs du « qui » choisi (club, mes équipes, une équipe)
+          const keep = state.team ? teamFilter(state.team) : () => true;
           return {
             head: state.d
               ? `VSVC – aujourd'hui ${dm(today)}`
-              : `VSVC – semaine du ${dm(from)}`,
+              : `${state.team ? whoName(state.team) : "VSVC"} – semaine du ${dm(from)}`,
             // les dates de la semaine affichée, pour ne pas la confondre avec la semaine en cours
             empty: state.d
               ? "Aucun match aujourd'hui"
               : `Aucun match du ${JOURS[from.getDay()].toLowerCase()} ${dm(from)} au ${JOURS[sun.getDay()].toLowerCase()} ${dm(sun)}`,
-            list: events.filter((m) => m.start >= from && m.start < to),
+            list: events.filter((m) => m.start >= from && m.start < to && keep(m)),
             // si la période est vide : le prochain match après elle
-            next: events.find((m) => m.start >= to && !m.cancelled),
+            next: events.find((m) => m.start >= to && !m.cancelled && keep(m)),
           };
         }
 
@@ -1999,7 +2109,7 @@
               b.textContent = `Prochain match : ${JOURS[n.start.getDay()].toLowerCase()} ${dm(n.start)} · ${n.title} →`;
               b.onclick = () =>
                 go({
-                  team: "",
+                  wk: !!state.team, // reste sur le même « qui »
                   d: false,
                   w: Math.round((startOfWeek(n.start) - mondayOf(0)) / (7 * DAY)), // écart en semaines (arrondi : heure d’été)
                 });
@@ -2044,8 +2154,18 @@
               bd.textContent = "Match day";
               t.append(bd);
             }
+            // semaine du club : les matchs des équipes suivies ressortent (★ + gras)
+            const fav = !state.team && !m.info && isFav(m);
+            if (fav) {
+              const st = document.createElement("span");
+              st.className = "star";
+              st.textContent = "★\uFE0E";
+              st.setAttribute("aria-label", "équipe suivie");
+              t.prepend(st);
+            }
             li.append(d, i, t);
-            li.className = "pick" + (sameDay ? " same" : "") + (past ? " past" : "") + (isToday ? " today" : "");
+            li.className =
+              "pick" + (sameDay ? " same" : "") + (past ? " past" : "") + (isToday ? " today" : "") + (fav ? " fav" : "");
             li.tabIndex = 0;
             li.setAttribute("role", "button");
             li.setAttribute("aria-haspopup", "dialog");
@@ -2060,7 +2180,7 @@
           }
           // Classement : poule du prochain match de l'équipe, sinon de son dernier match
           let pool = "";
-          if (state.team) {
+          if (state.team && state.team !== MINE) {
             const re = teamRe(state.team);
             const m =
               s.list.find((x) => x.pool) ||
@@ -2072,6 +2192,15 @@
           // « Partager les matchs du jour » : vue de la semaine en cours, un jour où un match (non annulé) se joue
           $("shareToday").hidden = !(!state.team && state.w === 0 && todayHasMatch());
           $("rank").hidden = !pool;
+          // vue d'une équipe : ☆ Suivre / ★ Suivie
+          $("fav").hidden = !FAV || !state.team || state.team === MINE;
+          if (!$("fav").hidden) {
+            const on = favs.has(state.team);
+            $("fav").textContent = on ? "★ Suivie" : "☆ Suivre";
+            $("fav").classList.toggle("on", on);
+            $("fav").setAttribute("aria-pressed", on);
+            $("fav").title = on ? "Ne plus suivre cette équipe" : "Suivre cette équipe : ses matchs ressortent dans la semaine du club";
+          }
           if (pool) $("rank").href = "https://www.volleyfsgtidf.org/calendriers.php?g=" + pool + "#bas";
           shareText = [
             `🏐 *${s.head}*`,
@@ -2080,10 +2209,25 @@
               ? s.list.map(lineText)
               : [s.empty, ...(s.next ? ["", "Prochain match :", lineText(s.next)] : [])]),
           ].join("\n");
-          $("week").setAttribute(
-            "aria-pressed",
-            !state.team && !state.d && state.w === 0,
-          );
+          // période : « Cette semaine », « Semaine du 14/12 » ou « Prochains matchs » (vue de départ d'une équipe) ;
+          // allumée quand on est sur la vue de départ
+          {
+            const home = !state.d && state.w === 0 && !state.wk;
+            const label = !byWeek()
+              ? "Prochains matchs"
+              : state.w === 0
+                ? "Cette semaine"
+                : "Semaine du " + dm(mondayOf(state.w));
+            $("week").textContent = label;
+            if (!home) {
+              // en clair, sous la période : ce que fait le bouton
+              const back = document.createElement("small");
+              back.className = "back";
+              back.textContent = state.team ? "Revenir aux prochains matchs" : "Revenir à cette semaine";
+              $("week").append(back);
+            }
+            $("week").setAttribute("aria-pressed", home);
+          }
           for (const b of $("team").querySelectorAll("button")) {
             const on = b.dataset.t === state.team;
             b.setAttribute("aria-pressed", on);
@@ -2092,7 +2236,7 @@
           $("copyTxt").textContent = canShare ? "Partager" : "Copier";
           $("copy").classList.remove("done");
           // l'adresse ne retient que l'équipe (« VSVC 1 » → #1, « VSVC A » → #a), pas la semaine ni « aujourd'hui »
-          const h = state.team ? "#" + state.team.replace(/^VSVC\s+/i, "").toLowerCase() : "";
+          const h = teamHash(state.team);
           // vue d'une équipe (par son lien #1, #a… ou un clic) : comptée quand on change d'équipe
           if (state.team && state.team !== trackedTeam) track("equipe-" + h.slice(1));
           trackedTeam = state.team;
@@ -2115,6 +2259,10 @@
           // (l'ancien lien #aujourdhui ouvre simplement la semaine)
           if (/^semaine[+-]\d+$/.test(h))
             state.w = parseInt(h.slice(7), 10);
+          else if (h === "mes-equipes") {
+            const mine = myTeams();
+            state.team = mine.length >= 2 ? MINE : mine[0] || "";
+          }
           else if (h) {
             // #1, #a (et les anciens liens #equipe-vsvc-1)
             const want = "vsvc " + h.replace(/^equipe-vsvc-/, "").replace(/-/g, " ");
@@ -2124,24 +2272,99 @@
           }
         }
 
+        /* ===== Équipes suivies (★) : choix explicite, gardé dans le navigateur comme le thème ===== */
+        let favs = new Set();
+        try {
+          if (FAV) favs = new Set(JSON.parse(localStorage.getItem("vsvc-fav") || "[]"));
+        } catch (e) {}
+        const saveFavs = () => {
+          try {
+            if (favs.size) localStorage.setItem("vsvc-fav", JSON.stringify([...favs]));
+            else localStorage.removeItem("vsvc-fav");
+          } catch (e) {}
+        };
+        // équipes suivies qui existent encore dans l'agenda
+        const myTeams = () => [...favs].filter((t) => teamLabels.has(t));
+        // un match concerne-t-il une équipe suivie ?
+        const isFav = (m) => [...favs].some((t) => teamLabels.has(t) && teamRe(t).test(m.raw));
+        // « ★ Mes équipes » : pseudo-équipe qui réunit les matchs des équipes suivies
+        const MINE = "★";
+        // vue par semaine : semaine du club, ou d'une équipe / de mes équipes après ‹ ›
+        const byWeek = () => !state.team || !!state.wk;
+        const whoName = (t) => (t === MINE ? "Mes équipes" : teamLabels.get(t) || t);
+        const teamFilter = (t) => (t === MINE ? (m) => !m.info && isFav(m) : (m) => teamRe(t).test(m.raw));
+        // adresse de la vue : « VSVC 1 » → #1, « VSVC A » → #a, Mes équipes → #mes-equipes
+        const teamHash = (t) =>
+          !t ? "" : t === MINE ? "#mes-equipes" : "#" + t.replace(/^VSVC\s+/i, "").toLowerCase();
+        // barre des équipes : les équipes suivies en tête, marquées ★
+        function drawTeams() {
+          const teams = [...teamLabels.keys()].sort(
+            (a, b) => favs.has(b) - favs.has(a) || a.localeCompare(b, "fr", { numeric: true }),
+          );
+          $("team").textContent = "";
+          // « Tout le club » : la vue d'ensemble, toujours en premier
+          const all = document.createElement("button");
+          all.dataset.t = "";
+          all.textContent = "Tout le club";
+          $("team").append(all);
+          // pastille « ★ Mes équipes » ensuite, à partir de deux équipes suivies
+          // (avec une seule, l'équipe elle-même est déjà en tête, marquée ★)
+          if (myTeams().length >= 2) {
+            const b = document.createElement("button");
+            b.dataset.t = MINE;
+            b.className = "mine";
+            const st = document.createElement("span");
+            st.className = "star";
+            st.textContent = "★\uFE0E";
+            st.setAttribute("aria-hidden", "true");
+            b.append(st, "Mes équipes");
+            $("team").append(b);
+          }
+          for (const t of teams) {
+            const b = document.createElement("button");
+            b.dataset.t = t;
+            const lab = teamLabels.get(t);
+            if (favs.has(t)) {
+              const st = document.createElement("span");
+              st.className = "star";
+              st.textContent = "★\uFE0E";
+              st.setAttribute("aria-label", "suivie");
+              b.append(st);
+            }
+            b.append(t);
+            if (lab !== t) {
+              const c = document.createElement("small");
+              c.textContent = lab.slice(t.length);
+              b.append(c);
+            }
+            $("team").append(b);
+          }
+          fade();
+        }
+        $("fav").onclick = () => {
+          const t = state.team;
+          if (!t) return;
+          if (favs.has(t)) favs.delete(t);
+          else {
+            favs.add(t);
+            track("clic-suivre");
+          }
+          saveFavs();
+          drawTeams();
+          render();
+        };
+
         /* ===== Actions ===== */
         const go = (patch) => {
           state = { ...state, ...patch };
           render();
         };
-        $("prev").onclick = () =>
-          go({
-            w: (state.d || state.team ? 0 : state.w) - 1,
-            d: false,
-            team: "",
-          });
-        $("next").onclick = () =>
-          go({
-            w: (state.d || state.team ? 0 : state.w) + 1,
-            d: false,
-            team: "",
-          });
-        $("week").onclick = () => go({ w: 0, d: false, team: "" });
+        // ‹ › : semaine voisine, sans changer de « qui » (club, mes équipes ou une équipe)
+        const step = (n) => go({ w: (byWeek() ? state.w : 0) + n, wk: !!state.team, d: false });
+        $("prev").onclick = () => step(-1);
+        $("next").onclick = () => step(1);
+        // période : ramène à la vue de départ du « qui » (cette semaine, ou les prochains matchs d'une équipe)
+        $("week").onclick = () => go({ w: 0, d: false, wk: false });
         const fade = () => {
           const t = $("team");
           const l = t.scrollLeft > 2;
@@ -2161,13 +2384,9 @@
           };
         window.addEventListener("resize", fade);
         $("team").onclick = (e) => {
+          // « qui » : chaque choix s'ouvre sur sa vue de départ
           const b = e.target.closest("button");
-          if (b)
-            go(
-              b.dataset.t === state.team
-                ? { w: 0, d: false, team: "" }
-                : { team: b.dataset.t },
-            );
+          if (b) go({ team: b.dataset.t, w: 0, d: false, wk: false });
         };
         document.addEventListener("keydown", (e) => {
           if (e.key === "ArrowLeft") $("prev").click();
@@ -2301,7 +2520,7 @@
             for (let d = new Date(o.start); d < o.end; d.setDate(d.getDate() + 1)) add(ymd(d), o);
           for (const m of events) add(ymd(m.start), m);
           // semaine affichée dans l'encart, surlignée
-          const wkFrom = !state.team && !state.d ? mondayOf(state.w) : null;
+          const wkFrom = byWeek() && !state.d ? mondayOf(state.w) : null;
           const today = ymd(new Date());
           const first = mondayOfDate(calM);
           const last = new Date(calM.getFullYear(), calM.getMonth() + 1, 0);
@@ -2633,12 +2852,45 @@
         // fiche fermée : on retire le lien direct de l'adresse (qui ne retient que l'équipe)
         $("mDetail").addEventListener("close", () => {
           if (/^m-/.test(decodeURIComponent(location.hash.slice(1)))) {
-            const h = state.team ? "#" + state.team.replace(/^VSVC\s+/i, "").toLowerCase() : "";
+            const h = teamHash(state.team);
             history.replaceState(null, "", h || location.pathname + location.search);
           }
         });
         $("legalBtn").onclick = () => $("mLegal").showModal();
         $("privReport").hidden = !REPORT;
+        $("privFav").hidden = !FAV;
+
+        /* ===== Menu de test : 5 touchers rapides sur clair/sombre ===== */
+        {
+          let taps = [];
+          const sw = $("themeBtn");
+          sw.addEventListener("click", () => {
+            const now = Date.now();
+            taps = taps.filter((t) => now - t < 2500);
+            taps.push(now);
+            if (taps.length < 5) return;
+            taps = [];
+            sw.onclick(); // 5 touchers ont inversé le thème : on le remet comme avant
+            const on = { report: REPORT, fav: FAV };
+            const forced = { report: CONFIG.REPORT, fav: CONFIG.FAV }; // déjà livré pour tous
+            for (const c of $("mDebug").querySelectorAll("input")) {
+              c.checked = on[c.dataset.f];
+              c.disabled = !!forced[c.dataset.f];
+            }
+            $("mDebug").showModal();
+          });
+          for (const c of $("mDebug").querySelectorAll("input"))
+            c.onchange = () => {
+              if (c.checked) flags[c.dataset.f] = true;
+              else delete flags[c.dataset.f];
+              try {
+                if (Object.keys(flags).length) localStorage.setItem("vsvc-flags", JSON.stringify(flags));
+                else localStorage.removeItem("vsvc-flags");
+              } catch (e) {}
+              location.reload();
+            };
+          $("dbClose").onclick = () => $("mDebug").close();
+        }
 
         /* ===== Installer l'appli (écran d'accueil) =====
            Android (Chrome, Samsung Internet…) : le bouton ouvre la fenêtre d'installation du système.
@@ -2681,17 +2933,17 @@
         }
         $("lgClose").onclick = () => $("mLegal").close();
         // clic sur le fond assombri = fermer
-        for (const d of [$("mDetail"), $("mLegal")])
+        for (const d of [$("mDetail"), $("mLegal"), $("mDebug")])
           d.addEventListener("click", (e) => {
             if (e.target === e.currentTarget) e.currentTarget.close();
           });
         // le mois suit la semaine affichée (sauf vue équipe)
         function syncCal() {
           let ref;
-          if (state.team) {
+          if (state.team && !byWeek()) {
             // vue équipe : mois de son prochain match
-            const re = teamRe(state.team), now = new Date();
-            const next = events.find((m) => m.start >= now && re.test(m.raw));
+            const of = teamFilter(state.team), now = new Date();
+            const next = events.find((m) => m.start >= now && of(m));
             ref = next ? next.start : null;
           } else ref = state.d ? new Date() : new Date(mondayOf(state.w).getTime() + 3 * DAY);
           if (ref) calM = new Date(ref.getFullYear(), ref.getMonth(), 1);
@@ -2742,23 +2994,7 @@
                   teamLabels.set(t, t + " " + cat);
                 else if (!teamLabels.has(t)) teamLabels.set(t, t);
               }
-            const teams = [...teamLabels.keys()].sort((a, b) =>
-              a.localeCompare(b, "fr", { numeric: true }),
-            );
-            $("team").textContent = "";
-            for (const t of teams) {
-              const b = document.createElement("button");
-              b.dataset.t = t;
-              const lab = teamLabels.get(t);
-              b.append(t);
-              if (lab !== t) {
-                const c = document.createElement("small");
-                c.textContent = lab.slice(t.length);
-                b.append(c);
-              }
-              $("team").append(b);
-            }
-            fade();
+            drawTeams();
             // lien partagé vers un événement : mémorisé avant render(), qui nettoie l'adresse
             const shared = decodeURIComponent(location.hash.slice(1));
             if (fresh) state = { w: 0, d: false, team: "" };

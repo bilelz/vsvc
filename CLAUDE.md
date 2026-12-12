@@ -17,7 +17,7 @@ Un push sur `main` met le site en ligne (GitHub Pages, environ 40 s). Ne pas pou
 
 - Servir le dépôt : `python3 -m http.server 8765`. La clé API autorise `localhost`, donc les vrais matchs se chargent.
 - Captures avec Chrome sans fenêtre : `"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --screenshot=… --window-size=… --virtual-time-budget=5000`. Chaque test demande un `--user-data-dir` neuf, sinon le localStorage d'un test fausse le suivant.
-- Le style et le thème viennent du localStorage (`vsvc-style` = `vi`, `vsvc-theme` = `light` / `dark`). Pour les forcer, passer par une page temporaire sur le même serveur qui les écrit, puis la supprimer.
+- Le style et le thème viennent du localStorage (`vsvc-style` = `vi`, `vsvc-theme` = `light` / `dark`), comme les équipes suivies (`vsvc-fav`, liste JSON, ex. `["VSVC 1"]`). Pour les forcer, passer par une page temporaire sur le même serveur qui les écrit, puis la supprimer.
 - Vérifier la syntaxe du JS : extraire les `<script>` en ligne et lancer `node --check`.
 
 ## Règles du site
@@ -27,7 +27,7 @@ Un push sur `main` met le site en ligne (GitHub Pages, environ 40 s). Ne pas pou
 - **GoatCounter** : les événements passent par `track("nom")` (`lien-match`, `equipe-*`, `partage-*`, `clic-*`, `installer`, `signaler-changement`).
 - **Deux styles × deux thèmes** : Classique (défaut) et VSVC VI (`[data-style="vi"]`, coucher de soleil façon GTA VI), chacun en clair et en sombre. Vérifier les quatre combinaisons quand on touche au visuel. La couleur de la barre (`theme-color`) suit cette combinaison (`syncBar`).
 - **Emoji en image** : n'utiliser que Noto Emoji (Apache 2.0), jamais une capture de l'emoji Apple, puis le créditer dans les mentions légales.
-- **Feature flags** dans `CONFIG` : `REPORT` (formulaire « Informer d'un report de match », désactivé jusqu'aux matchs retour). `vsvc.fr/?report` l'active seulement pour qui ouvre ce lien.
+- **Feature flags** dans `CONFIG` : `REPORT` (formulaire « Informer d'un report de match », désactivé jusqu'aux matchs retour). `vsvc.fr/?report` l'active seulement pour qui ouvre ce lien. `FAV` (équipes suivies : ☆ Suivre, ★, « ★ Mes équipes », prévu pour Noël), même principe avec `vsvc.fr/?fav`. Menu caché « Options de test » : 5 touchers rapides sur le bouton clair/sombre ; il active ces fonctions sur l'appareil seulement (localStorage `vsvc-flags`).
 
 ## Style de travail
 
