@@ -3223,6 +3223,21 @@
         background-clip: text;
         color: transparent;
       }
+      /* ===== Classique réchauffé : accent orangé (comme VSVC VI), fond chaud, verre plus opaque ===== */
+      :root:not([data-style="vi"]) {
+        --court: light-dark(#c2410c, #ff9a6b); /* plus foncé pour le texte : lisible sur blanc */
+        --court-solid: #ea580c;
+        --glass: light-dark(rgb(255 255 255 / 0.78), rgb(30 22 30 / 0.72));
+        --blob-o: 0.9;
+      }
+      /* fond : taches orange, rose et jaune au lieu du bleu */
+      :root:not([data-style="vi"]) body::before {
+        background:
+          radial-gradient(38vmax 38vmax at 14% 10%, rgb(255 106 61 / 0.55), transparent 70%),
+          radial-gradient(34vmax 34vmax at 90% 18%, rgb(255 46 136 / 0.4), transparent 70%),
+          radial-gradient(42vmax 42vmax at 72% 92%, rgb(255 190 70 / 0.45), transparent 70%),
+          radial-gradient(30vmax 30vmax at 8% 82%, rgb(255 120 90 / 0.35), transparent 70%);
+      }
     </style>
     <!-- Mesure d'audience anonyme, sans cookie (GoatCounter) -->
     <script data-goatcounter="https://vsvc.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
