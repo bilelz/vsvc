@@ -1742,8 +1742,8 @@
         <p>
           Mesure d'audience anonyme avec
           <a href="https://www.goatcounter.com" target="_blank" rel="noopener noreferrer">GoatCounter</a>&nbsp;:
-          pages vues, site de provenance, taille d'écran, langue, et nombre de clics sur les boutons
-          (partage, équipes, liens, installation). Rien n'est enregistré dans votre navigateur pour cette mesure, et
+          pages vues, site de provenance, taille d'écran, langue, style et thème d'affichage choisis, et nombre de
+          clics sur les boutons (partage, équipes, liens, installation, style, thème). Rien n'est enregistré dans votre navigateur pour cette mesure, et
           aucune visite n'est rattachée à une personne. GoatCounter reçoit votre adresse IP pour compter
           les visites, sans la conserver —
           <a href="https://www.goatcounter.com/help/privacy" target="_blank" rel="noopener noreferrer">politique de confidentialité de GoatCounter</a>.
@@ -2867,6 +2867,26 @@
         $("legalBtn").onclick = () => $("mLegal").showModal();
         $("privReport").hidden = !REPORT;
         $("privFav").hidden = !FAV;
+
+        /* ===== Statistiques de style et de thème (GoatCounter, anonyme, rien d'enregistré) ===== */
+        const look = () =>
+          (document.documentElement.dataset.style === "vi" ? "vi" : "classique") +
+          "-" +
+          (matchMedia("(prefers-color-scheme: dark)").matches && !document.documentElement.dataset.theme
+            ? "sombre"
+            : document.documentElement.dataset.theme === "dark"
+              ? "sombre"
+              : "clair");
+        // changement par l'utilisateur (après le gestionnaire du bouton, donc le nouvel état)
+        document.querySelector(".style-pick").addEventListener("click", () =>
+          track(document.documentElement.dataset.style === "vi" ? "style-vi" : "style-classique"),
+        );
+        $("themeBtn").addEventListener("click", () => track("theme-" + look().split("-")[1]));
+        // style affiché à chaque visite (pas au rechargement de la page)
+        {
+          const nav = performance.getEntriesByType?.("navigation")[0];
+          if (!nav || nav.type !== "reload") track("vue-" + look());
+        }
 
         /* ===== Menu de test : 5 touchers rapides sur clair/sombre ===== */
         {
