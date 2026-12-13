@@ -735,12 +735,26 @@
         /* date · icône · match : l'icône colle au nom, l'espace est porté par la date */
         grid-template-columns: max-content max-content minmax(0, 1fr);
         gap: 0;
+        align-items: baseline; /* la date reste alignée sur le nom, même avec ★ */
       }
       .box li .d {
         margin-right: 10px;
       }
+      /* ordinateur : un espace entre l'emoji et le match (sur mobile, la colonne de l'emoji est déjà large) */
+      @media (min-width: 601px) {
+        .box li .ic {
+          margin-right: 8px;
+        }
+      }
       .box li:first-child {
         border-top: 0;
+      }
+      /* lignes en cartes : 4 px entre les matchs d'un même jour, 12 px entre deux jours */
+      .box li.pick:not(:first-child) {
+        margin-top: 4px;
+      }
+      .box li.pick:not(.same, :first-child) {
+        margin-top: 12px;
       }
       .box .d {
         font-weight: 600;
@@ -759,9 +773,10 @@
         gap: 6px;
         align-items: baseline;
       }
-      /* le nom des équipes reste sur une seule ligne, sans jamais être compressé */
+      /* le nom des équipes reste sur une seule ligne ; il ne raccourcit (« … ») qu'une fois la destination disparue */
       .box .tt {
-        flex: 0 0 auto;
+        flex: 0 1 auto;
+        min-width: 0;
         max-width: 100%;
         white-space: nowrap;
         overflow: hidden;
@@ -769,8 +784,8 @@
       }
       .box .at {
         color: var(--mute);
-        flex: 1 1 auto;
-        min-width: 0;
+        flex: 1 1 0; /* ne prend que la place laissée par le nom */
+        min-width: 3em; /* trop peu de place : passe à la ligne (masquée) plutôt qu'un « · » seul */
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
@@ -1015,7 +1030,10 @@
         font-weight: 500;
       }
       /* Ligne de la liste du haut : ouvre la fiche */
+      /* chaque match est une carte au fond léger, sans trait : on voit qu'elle se touche */
       .box li.pick {
+        border-top: 0;
+        background: color-mix(in srgb, var(--ink) 4%, transparent);
         margin: 0 -8px;
         padding-left: 8px;
         padding-right: 26px;
@@ -1029,6 +1047,12 @@
         background: color-mix(in srgb, var(--court-solid) 12%, transparent);
       }
       /* le nom des équipes n'est jamais coupé : si la place manque, le badge passe dessous */
+      /* une seule ligne visible : la destination qui ne tient pas passe dessous et disparaît */
+      .box li:not(.today) .mt {
+        flex-wrap: wrap;
+        height: 1.5em;
+        overflow: hidden;
+      }
       .box li.today .mt {
         flex-wrap: wrap;
         row-gap: 3px;
@@ -1056,6 +1080,32 @@
       }
       .box li.same .d {
         visibility: hidden;
+      }
+      /* vue planning (comme Google Agenda) : date en colonne à gauche, hors des cartes ;
+         les matchs d'un même jour s'empilent à droite, tous alignés */
+      .box li.pick {
+        --dw: 3.8em; /* largeur de la colonne des dates */
+        margin-left: calc(var(--dw) - 8px);
+        grid-template-columns: max-content minmax(0, 1fr);
+      }
+      .box li.pick .d {
+        position: absolute;
+        top: 7px;
+        left: calc(8px - var(--dw));
+        display: flex;
+        flex-direction: column;
+        margin: 0;
+        line-height: 1.15;
+      }
+      .box li.pick .dd {
+        font-weight: 500;
+        font-size: 0.88em;
+        color: var(--mute);
+      }
+      @media (max-width: 600px) {
+        .box li.pick {
+          grid-template-columns: 1.7em minmax(0, 1fr);
+        }
       }
       /* match déjà joué : estompé */
       .box li.past {
@@ -2026,7 +2076,7 @@
           t.setDate(t.getDate() - ((t.getDay() + 6) % 7) + 7 * offset);
           return t;
         }
-        const icon = (m) => (m.cancelled ? "❌" : m.home ? "🏠" : "✈️");
+        const icon = (m) => (m.cancelled ? "❌" : m.training ? "🏐" : m.home ? "🏠" : "✈️"); // 🏐 : entraînement, pas un match
         // destination abrégée : « Saint-Ouen » → « St-Ouen », « Sainte-… » → « Ste-… »
         const shortTown = (t) =>
           t.replace(/\bsaint(e?)([\s-])/gi, (_, e, sep) => (e ? "Ste" : "St") + sep);
@@ -2132,7 +2182,14 @@
             const li = document.createElement("li");
             const d = document.createElement("span");
             d.className = "d";
-            d.textContent = `${JOURS[m.start.getDay()]} ${dm(m.start)}`;
+            // vue planning : « Lun. » au-dessus, « 14/12 » en dessous
+            const dn = document.createElement("span");
+            dn.className = "dn";
+            dn.textContent = JOURS[m.start.getDay()];
+            const dd = document.createElement("span");
+            dd.className = "dd";
+            dd.textContent = dm(m.start);
+            d.append(dn, " ", dd);
             const day = ymd(m.start);
             const sameDay = day === prevDay;
             prevDay = day;
