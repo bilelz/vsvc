@@ -2000,6 +2000,7 @@
             raw: title,
             home,
             cancelled,
+            training: /entra[iî]nement/i.test(title), // entraînement du club, pas un match
             town,
             // poule FSGT, notée par la synchro dans la description (« Source : …calendriers.php?g=7830 »)
             pool: (desc.match(/calendriers\.php\?g=(\d+)/) || [])[1] || "",
@@ -2152,9 +2153,9 @@
               a.textContent = "· " + shortTown(m.town);
               t.append(a);
             }
-            // match d'aujourd'hui (non annulé) : ligne en surbrillance et badge « Match day »
+            // match d'aujourd'hui (non annulé) : ligne en surbrillance et badge « Match day » (pas pour un entraînement)
             const isToday = !m.cancelled && day === ymd(now);
-            if (isToday) {
+            if (isToday && !m.training) {
               const bd = document.createElement("span");
               bd.className = "mday";
               bd.textContent = "Match day";
@@ -2257,7 +2258,7 @@
         // au moins un match (non annulé) se joue aujourd'hui ?
         const todayHasMatch = () => {
           const t = new Date().toDateString();
-          return events.some((m) => !m.cancelled && m.start.toDateString() === t);
+          return events.some((m) => !m.cancelled && !m.training && m.start.toDateString() === t); // un entraînement seul ne compte pas
         };
         function readHash() {
           const h = decodeURIComponent(location.hash.slice(1));
