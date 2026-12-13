@@ -1102,6 +1102,11 @@
         font-size: 0.88em;
         color: var(--mute);
       }
+      /* aujourd'hui : la date en couleur d'accent */
+      .box li.today :is(.dn, .dd) {
+        color: var(--court);
+        font-weight: 700;
+      }
       @media (max-width: 600px) {
         .box li.pick {
           grid-template-columns: 1.7em minmax(0, 1fr);
@@ -3330,6 +3335,43 @@
       :root:not([data-style="vi"]) .copy.fav.on {
         color: var(--court);
         border-color: color-mix(in srgb, var(--court) 45%, transparent);
+      }
+      /* match du jour : carte pleine en couleur d'accent (tous styles ; après les règles de survol) */
+      .box li.pick.today,
+      .box li.pick.today:hover {
+        background: var(--court-solid);
+        color: var(--on-court, #fff);
+      }
+      /* VSVC VI : même verre brillant que le bouton d'équipe actif */
+      [data-style="vi"] .box li.pick.today,
+      [data-style="vi"] .box li.pick.today:hover {
+        background:
+          linear-gradient(160deg, rgb(255 255 255 / 0.3), transparent 50%),
+          linear-gradient(90deg, #ff2e88, #ff6a4d);
+        box-shadow:
+          inset 0 1px 0 rgb(255 255 255 / 0.45),
+          0 10px 28px -8px rgb(255 46 136 / 0.75);
+        color: #fff;
+      }
+      .box li.pick.today :is(.tt, .star) {
+        color: inherit;
+      }
+      .box li.pick.today .at {
+        color: inherit;
+        opacity: 0.75;
+      }
+      .box li.pick.today::after {
+        border-color: currentColor;
+      }
+      /* badge « Match day » inversé pour rester visible sur la carte pleine */
+      .box li.pick.today .mday,
+      [data-style="vi"] .box li.pick.today .mday {
+        background: var(--on-court, #fff);
+        color: var(--court-solid);
+      }
+      [data-style="vi"] .box li.pick.today .mday {
+        background: #fff;
+        color: #e0287a;
       }
       /* fond : taches orange, rose et jaune au lieu du bleu */
       :root:not([data-style="vi"]) body::before {
