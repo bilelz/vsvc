@@ -1078,6 +1078,12 @@
       .box li.same {
         border-top-width: 0;
       }
+      .box li .dlink {
+        cursor: pointer;
+      }
+      .box li .dlink:hover .dd {
+        text-decoration: underline;
+      }
       .box li.same .d {
         visibility: hidden;
       }
@@ -1254,8 +1260,7 @@
         color: var(--ink);
         text-shadow: 0 0 6px light-dark(rgb(255 255 255 / 0.8), rgb(20 4 30 / 0.9));
       }
-      [data-style="vi"] footer .prefs button,
-      [data-style="vi"] footer .install-ios {
+      [data-style="vi"] footer .prefs button {
         text-shadow: none; /* les boutons ont déjà leur fond */
       }
       /* style VI : le décor (soleil, filet) passe derrière, la légende doit rester lisible */
@@ -1263,13 +1268,17 @@
         color: var(--ink);
         text-shadow: 0 0 6px light-dark(rgb(255 255 255 / 0.8), rgb(20 4 30 / 0.9));
       }
-      /* palmier du bouton « VSVC VI » : plus grand, détouré pour ressortir sur le dégradé rose */
+      /* palmier du bouton « VSVC VI » : deux fois et demie plus grand, il déborde du bouton vers le haut
+         (agrandi sans changer la hauteur du bouton), détouré pour ressortir sur le dégradé rose */
       .style-pick .palm {
         display: inline-block;
         font-size: 17px;
         line-height: 1;
         vertical-align: -2px;
         font-style: normal;
+        transform: scale(2.5);
+        transform-origin: 50% 90%; /* grandit depuis le pied du tronc */
+        margin: 0 9px 0 4px; /* place gagnée en largeur, pour ne pas toucher « VSVC VI » */
         filter: drop-shadow(0 0 1px rgb(255 255 255 / 0.9)) drop-shadow(0 1px 2px rgb(0 0 0 / 0.3));
       }
       /* Installer l'appli : à côté du style et du thème, même hauteur */
@@ -1283,14 +1292,8 @@
         backdrop-filter: blur(10px);
         color: var(--ink);
       }
-      .install[hidden],
-      .install-ios[hidden] {
+      .install[hidden] {
         display: none;
-      }
-      .install-ios {
-        margin: 10px auto 0;
-        max-width: 300px;
-        color: var(--ink);
       }
       .legal-btn {
         display: block;
@@ -1309,7 +1312,8 @@
         color: var(--ink);
       }
       #dbTitle:focus,
-      #lgTitle:focus {
+      #lgTitle:focus,
+      #inTitle:focus {
         outline: none;
       }
       #mLegal .md p {
@@ -1393,32 +1397,50 @@
       .md-links:empty {
         display: none;
       }
-      /* fiche d'un jour du calendrier : « Partager la journée » sous les matchs */
-      .day-share {
-        margin-top: 14px;
+      /* fiche d'un jour : « Partager la journée » dans l'en-tête, juste avant la croix */
+      .md-share {
+        margin-left: auto;
+        margin-right: 6px;
       }
-      /* « Informer d’un report de match » : petit lien discret en bas de la fiche */
       /* fiche d'un match : une seule ligne d'actions, Partager à gauche, « report » à droite */
       .md-actions {
         justify-content: space-between;
         align-items: center;
         margin-top: 18px;
       }
+      /* « Signaler un report » : juste un ✏️, sans rond ni fond (utile aux seuls capitaines) */
       .chg-link {
-        display: block;
-        padding: 2px 0;
+        position: relative;
+        flex: none;
+        width: 30px;
+        height: 30px;
+        padding: 0;
         border: 0;
+        border-radius: 999px;
         background: none;
-        font: inherit;
-        font-size: 13px;
-        color: var(--mute);
-        text-decoration: underline;
-        text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
-        text-underline-offset: 3px;
+        font-size: 16px;
+        line-height: 1;
         cursor: pointer;
       }
-      .chg-link:hover {
-        color: var(--ink);
+      /* zone tactile agrandie (44 px), invisible */
+      .chg-link::after {
+        content: "";
+        position: absolute;
+        inset: -7px;
+      }
+      .chg-link:hover,
+      .chg-link[aria-expanded="true"] {
+        background: light-dark(rgb(0 0 0 / 0.08), rgb(255 255 255 / 0.14));
+      }
+      .chg .copy:disabled {
+        opacity: 0.45;
+        cursor: default;
+        pointer-events: none;
+      }
+      /* titre du formulaire, seul sur sa ligne */
+      .chg-title {
+        flex: 0 0 100%;
+        font-size: 15px;
       }
       /* « Signaler un changement » : nouvelle date, puis Envoyer */
       .chg {
@@ -1525,6 +1547,30 @@
         margin-top: 10px;
         font-size: 13px;
         color: var(--mute);
+      }
+      /* fenêtre « Installer l'appli » (iPhone) : une étape par ligne, avec l'icône de Safari */
+      .steps {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      .steps li {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 9px 0;
+        font-size: 16px;
+      }
+      .steps li + li {
+        border-top: 1px solid var(--edge);
+      }
+      .steps svg {
+        flex: none;
+        width: 36px;
+        height: 36px;
+        padding: 8px;
+        border-radius: 10px;
+        background: light-dark(rgb(0 0 0 / 0.06), rgb(255 255 255 / 0.1));
       }
       /* menu de test */
       .db-note {
@@ -1747,6 +1793,7 @@
     <dialog class="sheet" id="mDetail" aria-labelledby="mdTitle">
       <div class="md-head">
         <strong id="mdTitle" tabindex="-1" autofocus></strong>
+        <button class="copy md-share" id="mdShare" type="button" aria-label="Partager la journée" hidden></button>
         <button class="md-x" id="mdClose" aria-label="Fermer">✕</button>
       </div>
       <div id="mdBody"></div>
@@ -1758,8 +1805,21 @@
         <button class="md-x" id="dbClose" aria-label="Fermer">✕</button>
       </div>
       <p class="db-note">Fonctions pas encore livrées, activées seulement sur cet appareil. La page se recharge.</p>
-      <label class="db-opt"><input type="checkbox" data-f="report" /> Informer d'un report de match</label>
+      <label class="db-opt"><input type="checkbox" data-f="report" /> Signaler un report</label>
       <label class="db-opt"><input type="checkbox" data-f="fav" /> Équipes suivies (★)</label>
+    </dialog>
+    <!-- iPhone : pas d'installation depuis la page, le bouton « Installer l'appli » ouvre la marche à suivre -->
+    <dialog class="sheet" id="mInstall" aria-labelledby="inTitle">
+      <div class="md-head">
+        <strong id="inTitle" tabindex="-1" autofocus>Installer l'appli</strong>
+        <button class="md-x" id="inClose" aria-label="Fermer">✕</button>
+      </div>
+      <ol class="steps">
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Menu, à côté de l'adresse</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4"/><path d="M8 10H6.5A2.5 2.5 0 0 0 4 12.5v6A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5v-6a2.5 2.5 0 0 0-2.5-2.5H16"/></svg>Partager</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>En voir plus</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M12 8v8M8 12h8"/></svg>Sur l'écran d'accueil</li>
+      </ol>
     </dialog>
     <dialog class="sheet" id="mLegal" aria-labelledby="lgTitle">
       <div class="md-head">
@@ -1791,7 +1851,7 @@
         <p>
           Aucun cookie, aucune publicité.
           <!-- affiché seulement si le report de match est activé (CONFIG.REPORT ou ?report) -->
-          <span id="privReport" hidden>Le formulaire « Informer d’un report de match » n’envoie rien au site&nbsp;:
+          <span id="privReport" hidden>Le formulaire « Signaler un report » n’envoie rien au site&nbsp;:
           il prépare un message que vous partagez vous-même (WhatsApp, SMS…).</span>
         </p>
         <p>
@@ -1865,9 +1925,6 @@
           <button class="copy install" id="install" type="button">📲 Installer l'appli</button>
         </div>
       </div>
-      <p class="install-ios" id="installIos" hidden>
-        Touchez <b>Partager</b> <span aria-hidden="true">⬆️</span> puis <b>Sur l'écran d'accueil</b>.
-      </p>
     </footer>
 
     <script>
@@ -1941,7 +1998,7 @@
           SEASON_END: "2027-07-01T00:00:00+02:00",
           HOME_KEYS: ["grosmaire", "jean colin", "jean corlin", "coubron"],
           CACHE_MIN: 5,
-          // « Informer d'un report de match » dans la fiche d'un match : à activer (true) pour les matchs retour ;
+          // « Signaler un report » dans la fiche d'un match : à activer (true) pour les matchs retour ;
           // en attendant, vsvc.fr/?report l'active seulement pour qui ouvre ce lien
           REPORT: false,
           // équipes suivies (☆ Suivre, ★ dans la barre et la semaine, « ★ Mes équipes ») : à activer (true) pour Noël
@@ -1966,6 +2023,8 @@
             .normalize("NFD")
             .replace(/[̀-ͯ]/g, "");
 
+        // adresse du site (https://vsvc.fr/ en ligne), ajoutée à la fin de chaque partage
+        const siteUrl = (h = "") => location.origin + location.pathname + h;
         let events = [],
           others = [], // événements « journée entière » : vacances, gymnase fermé…
           state = { w: 0, d: false, team: "" },
@@ -2239,6 +2298,17 @@
             li.setAttribute("role", "button");
             li.setAttribute("aria-haspopup", "dialog");
             li.onclick = () => openDetail(m.start, [m]);
+            // clic sur la date : la fiche de la journée (tous les matchs du jour + « Partager la journée »)
+            if (!sameDay) {
+              d.classList.add("dlink");
+              d.title = "Voir la journée";
+              d.onclick = (e) => {
+                e.stopPropagation();
+                const day = new Date(m.start);
+                day.setHours(0, 0, 0, 0);
+                openDetail(day, dayAll(day), true);
+              };
+            }
             li.onkeydown = (e) => {
               if (e.key === "Enter" || e.key === " ") {
                 e.preventDefault();
@@ -2277,6 +2347,9 @@
             ...(s.list.length
               ? s.list.map(lineText)
               : [s.empty, ...(s.next ? ["", "Prochain match :", lineText(s.next)] : [])]),
+            "",
+            // lien vers le site, sur l'équipe affichée (pas « Mes équipes » : propre à chacun)
+            siteUrl(state.team !== MINE ? teamHash(state.team) : ""),
           ].join("\n");
           // période : « Cette semaine », « Semaine du 14/12 » ou « Prochains matchs » (vue de départ d'une équipe) ;
           // allumée quand on est sur la vue de départ
@@ -2495,7 +2568,7 @@
           return t; // texte du bouton, remplacé un instant par « Copié ✓ »
         }
         shareBtn($("shareToday"), "Partager les matchs du jour");
-        // texte du récap, sans lien vers le site
+        // texte du récap, avec le lien du site en dernière ligne
         const message = () => shareText;
         async function copyText(text) {
           try {
@@ -2524,12 +2597,20 @@
 
         // Récap des matchs d'un jour (« 🏐 VSVC – aujourd'hui 11/12 » puis une ligne par match)
         const dayMatches = (day) => events.filter((m) => m.start.toDateString() === day.toDateString());
+        // tout ce qui a lieu un jour donné, comme dans la grille du calendrier :
+        // événements « journée entière » (vacances…) puis matchs
+        const dayAll = (day) => {
+          const k = ymd(day);
+          return [...others.filter((o) => ymd(o.start) <= k && k < ymd(o.end)), ...dayMatches(day)];
+        };
         const dayText = (day) => {
           const isToday = day.toDateString() === new Date().toDateString();
           return [
             `🏐 *VSVC – ${isToday ? "aujourd'hui " + dm(day) : LONG.format(day)}*`,
             "",
             ...dayMatches(day).map(lineText),
+            "",
+            siteUrl(),
           ].join("\n");
         };
         // partage (fenêtre du téléphone) ou copie, avec un retour sur le bouton
@@ -2710,7 +2791,7 @@
         const evId = (m) =>
           "m-" + ymd(m.start) + "-" +
           norm(m.title).replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
-        const evUrl = (m) => location.origin + location.pathname + "#" + evId(m);
+        const evUrl = (m) => siteUrl("#" + evId(m));
         const evFromHash = (h) =>
           /^m-/.test(h)
             ? events.find((m) => evId(m) === h) || others.find((m) => evId(m) === h)
@@ -2770,11 +2851,14 @@
             "Après : " + LONG.format(when) + " · " + hm(when),
             ...(m.gcal ? ["", "Modifier dans Google Agenda :", m.gcal] : []),
           ].join("\n");
+        let chgId = 0; // plusieurs formulaires peuvent être ouverts dans la fiche d'un jour
         function changeEv(m, article) {
           const b = document.createElement("button");
           b.type = "button";
           b.className = "chg-link";
-          b.textContent = "Informer d’un report de match";
+          b.textContent = "✏️";
+          b.title = "Signaler un report de match";
+          b.setAttribute("aria-label", "Signaler un report de match");
           b.setAttribute("aria-expanded", "false");
           b.onclick = () => {
             let f = article.querySelector(".chg");
@@ -2786,6 +2870,11 @@
             track("signaler-changement");
             f = document.createElement("form");
             f.className = "chg";
+            f.setAttribute("aria-label", "Signaler un report de match");
+            const title = document.createElement("strong");
+            title.className = "chg-title";
+            title.textContent = "Signaler un report de match";
+            f.append(title);
             const field = (label, type, value) => {
               const l = document.createElement("label");
               const i = document.createElement("input");
@@ -2802,12 +2891,19 @@
             const note = document.createElement("p");
             note.className = "chg-note";
             note.textContent =
-              "Ce message sert seulement à mettre à jour le calendrier VSVC. " +
+              "Ce message sert seulement à mettre à jour le calendrier du club. " +
               "Il ne prévient ni l'équipe adverse ni la FSGT : le report doit être convenu avec le capitaine adverse.";
+            // lu avec le champ date par les lecteurs d'écran, donc avant « Envoyer »
+            note.id = "chg-note-" + ++chgId;
+            d.setAttribute("aria-describedby", note.id);
             f.append(note);
             const send = document.createElement("button");
             send.className = "copy on";
             send.textContent = canShare ? "Envoyer" : "Copier le message";
+            // grisé tant que la date n'a pas changé
+            const syncSend = () => (send.disabled = !d.value || d.value === ymd(m.start));
+            d.oninput = syncSend;
+            syncSend();
             const cancel = document.createElement("button");
             cancel.type = "button";
             cancel.className = "copy";
@@ -2901,18 +2997,15 @@
             }
             body.append(a);
           }
-          // fiche d'un jour du calendrier : partager les matchs de la journée
-          if (wholeDay && dayMatches(day).length) {
-            const b = document.createElement("button");
-            b.type = "button";
-            b.className = "copy day-share";
-            shareBtn(b, "Partager la journée");
-            b.onclick = () => {
-              track("partage-jour");
-              shareOrCopy(b, dayText(day));
-            };
-            body.append(b);
-          }
+          // fiche d'un jour : « Partager la journée » dans l'en-tête, s'il y a au moins deux matchs ce jour-là
+          const sb = $("mdShare");
+          sb.hidden = !(wholeDay && dayMatches(day).length > 1); // un seul match : « Partager le match » suffit
+          // téléphone : « Partager » seul, pour que la date tienne sur une ligne
+          shareBtn(sb, innerWidth <= 480 ? "Partager" : "Partager la journée");
+          sb.onclick = () => {
+            track("partage-jour");
+            shareOrCopy(sb, dayText(day));
+          };
           if (!dlg.open) dlg.showModal();
           // fiche d'un seul événement : son lien direct est posé dans l'adresse,
           // pour que la fiche survive à un rechargement (onglet déchargé sur mobile…)
@@ -2985,7 +3078,7 @@
 
         /* ===== Installer l'appli (écran d'accueil) =====
            Android (Chrome, Samsung Internet…) : le bouton ouvre la fenêtre d'installation du système.
-           iPhone / iPad : pas d'installation possible depuis la page, le bouton affiche la marche à suivre.
+           iPhone / iPad : pas d'installation possible depuis la page, le bouton ouvre la marche à suivre (#mInstall).
            Rien n'est affiché si le site est déjà ouvert comme appli, ni dans les navigateurs sans installation. */
         {
           const ua = navigator.userAgent;
@@ -3018,13 +3111,14 @@
               prompt = null;
               show(false);
             } else if (iosCanInstall) {
-              $("installIos").hidden = !$("installIos").hidden;
+              $("mInstall").showModal();
             }
           };
         }
         $("lgClose").onclick = () => $("mLegal").close();
+        $("inClose").onclick = () => $("mInstall").close();
         // clic sur le fond assombri = fermer
-        for (const d of [$("mDetail"), $("mLegal"), $("mDebug")])
+        for (const d of [$("mDetail"), $("mLegal"), $("mDebug"), $("mInstall")])
           d.addEventListener("click", (e) => {
             if (e.target === e.currentTarget) e.currentTarget.close();
           });
