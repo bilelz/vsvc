@@ -444,9 +444,9 @@
     </style>
     <header>
       <div class="bar glass" role="button" tabindex="0" aria-label="Retour à cette semaine et mise à jour des matchs" title="Cette semaine · mettre à jour">
-        <div class="banner" aria-hidden="true"></div>
+        <div class="banner" aria-hidden="true"><span class="skin"></span></div>
         <div>
-          <h1><span class="emo">🏐</span> <span class="brand"><span class="vs">VS</span><span class="vc">VC</span></span></h1>
+          <h1><span class="brand"><span class="vs">VS</span><span class="vc">VC</span></span></h1>
           <p>VolleyBall Sport Vaujours Coubron</p>
         </div>
         <span class="vi-net" aria-hidden="true"><span>🏐</span></span>
@@ -857,6 +857,29 @@
         display: flex;
         gap: 6px;
       }
+      /* « 🏐 4 entraînements cette semaine · Afficher » : discret, sous la liste */
+      .trains {
+        display: block;
+        margin-top: 10px;
+        padding: 6px 0;
+        border: 0;
+        background: none;
+        font: inherit;
+        font-size: 15px;
+        color: var(--mute);
+        text-align: left;
+        cursor: pointer;
+      }
+      .trains b {
+        font-weight: 600;
+        color: var(--ink);
+      }
+      .trains:hover b {
+        text-decoration: underline;
+      }
+      .trains[hidden] {
+        display: none;
+      }
       .box-foot {
         display: flex;
         flex-wrap: wrap;
@@ -901,6 +924,8 @@
           </div>
         </div>
         <ul id="list"></ul>
+        <!-- entraînements repliés par défaut : la liste ne montre que les matchs -->
+        <button class="trains" id="trains" type="button" aria-controls="list" hidden></button>
         <div class="box-foot">
           <!-- jours de match, semaine en cours : récap des matchs du jour (terrains pris le soir) -->
           <button class="copy" id="shareToday" hidden>Partager les matchs du jour</button>
@@ -1536,6 +1561,16 @@
         margin-right: 4px;
         font-size: 11px;
       }
+      .ev.train {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: inherit; /* centré sur mobile, comme les matchs */
+        gap: 3px;
+        background: none;
+      }
+      .ev.train .i {
+        margin: 0;
+      }
       .ev.x {
         --c: var(--mute);
         text-decoration: line-through;
@@ -1787,7 +1822,7 @@
           <button id="mNext" aria-label="Mois suivant"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
         </div>
         <div class="mgrid" id="mGrid"></div>
-        <div class="legend"><span>🏠 Domicile</span><span>✈️ Extérieur</span></div>
+        <div class="legend"><span>🏠 Domicile</span><span>✈️ Extérieur</span><span>🏐 Entraînement</span></div>
       </div>
     </section>
     <dialog class="sheet" id="mDetail" aria-labelledby="mdTitle">
@@ -2183,7 +2218,7 @@
               : `Aucun match du ${JOURS[from.getDay()].toLowerCase()} ${dm(from)} au ${JOURS[sun.getDay()].toLowerCase()} ${dm(sun)}`,
             list: events.filter((m) => m.start >= from && m.start < to && keep(m)),
             // si la période est vide : le prochain match après elle
-            next: events.find((m) => m.start >= to && !m.cancelled && keep(m)),
+            next: events.find((m) => m.start >= to && !m.cancelled && !m.training && keep(m)),
           };
         }
 
@@ -2197,8 +2232,18 @@
         }
         let trackedTeam = "";
 
+        // entraînements affichés dans la liste ? (repliés à chaque ouverture du site, rien d'enregistré)
+        let showTrain = false;
+        $("trains").onclick = () => {
+          showTrain = !showTrain;
+          render();
+        };
+
         function render() {
           const s = selection();
+          const matches = s.list.filter((m) => !m.training);
+          const nTrain = s.list.length - matches.length;
+          const shown = showTrain ? s.list : matches;
           {
             const emo = document.createElement("span");
             emo.className = "emo";
@@ -2216,7 +2261,7 @@
           }
           const ul = $("list");
           ul.textContent = "";
-          if (!s.list.length) {
+          if (!shown.length) {
             const p = document.createElement("li");
             p.className = "empty";
             p.style.display = "block";
@@ -2242,7 +2287,7 @@
           // un séparateur seulement entre deux jours ; les matchs déjà joués sont estompés
           const now = new Date();
           let prevDay = "";
-          for (const m of s.list) {
+          for (const m of shown) {
             const li = document.createElement("li");
             const d = document.createElement("span");
             d.className = "d";
@@ -2327,7 +2372,16 @@
             pool = m ? m.pool : "";
           }
           // « Partager » le récap : seulement s'il y a des matchs dans la liste
-          $("copy").hidden = !s.list.length;
+          $("copy").hidden = !matches.length;
+          // « 🏐 4 entraînements cette semaine · Afficher »
+          $("trains").hidden = !nTrain;
+          if (nTrain) {
+            const when = !byWeek() ? " à venir" : state.w === 0 ? " cette semaine" : "";
+            const act = document.createElement("b");
+            act.textContent = showTrain ? "Masquer" : "Afficher";
+            $("trains").replaceChildren(`🏐 ${nTrain} entraînement${nTrain > 1 ? "s" : ""}${when} · `, act);
+            $("trains").setAttribute("aria-expanded", showTrain);
+          }
           // « Partager les matchs du jour » : vue de la semaine en cours, un jour où un match (non annulé) se joue
           $("shareToday").hidden = !(!state.team && state.w === 0 && todayHasMatch());
           $("rank").hidden = !pool;
@@ -2344,8 +2398,8 @@
           shareText = [
             `🏐 *${s.head}*`,
             "",
-            ...(s.list.length
-              ? s.list.map(lineText)
+            ...(matches.length
+              ? matches.map(lineText)
               : [s.empty, ...(s.next ? ["", "Prochain match :", lineText(s.next)] : [])]),
             "",
             // lien vers le site, sur l'équipe affichée (pas « Mes équipes » : propre à chacun)
@@ -2427,14 +2481,28 @@
         };
         // équipes suivies qui existent encore dans l'agenda
         const myTeams = () => [...favs].filter((t) => teamLabels.has(t));
+        // entraînement sans équipe nommée : pour qui ? « mixte » → les équipes mixtes ;
+        // « (tous) » ou « Entrainement » tout court → toutes ; autre précision (« nouveaux »…) → aucune
+        const trainFor = (m) => {
+          if (!m.training || /VSVC\s+\w/i.test(m.raw)) return "";
+          if (/mixte/i.test(m.raw)) return "mixte";
+          const rest = m.raw.replace(/entra[iî]nements?|(annul|report)ée?s?/gi, "").replace(/[^\p{L}\d]+/gu, " ").trim();
+          return !rest || /^(pour )?(tous|toutes)\b/i.test(rest) ? "tous" : "";
+        };
+        // un match ou un entraînement concerne-t-il cette équipe ?
+        const concerns = (t, m) => {
+          if (teamRe(t).test(m.raw)) return true;
+          const who = trainFor(m);
+          return who === "tous" || (who === "mixte" && /mixte/i.test(teamLabels.get(t) || ""));
+        };
         // un match concerne-t-il une équipe suivie ?
-        const isFav = (m) => [...favs].some((t) => teamLabels.has(t) && teamRe(t).test(m.raw));
+        const isFav = (m) => [...favs].some((t) => teamLabels.has(t) && concerns(t, m));
         // « ★ Mes équipes » : pseudo-équipe qui réunit les matchs des équipes suivies
         const MINE = "★";
         // vue par semaine : semaine du club, ou d'une équipe / de mes équipes après ‹ ›
         const byWeek = () => !state.team || !!state.wk;
         const whoName = (t) => (t === MINE ? "Mes équipes" : teamLabels.get(t) || t);
-        const teamFilter = (t) => (t === MINE ? (m) => !m.info && isFav(m) : (m) => teamRe(t).test(m.raw));
+        const teamFilter = (t) => (t === MINE ? (m) => !m.info && isFav(m) : (m) => concerns(t, m));
         // adresse de la vue : « VSVC 1 » → #1, « VSVC A » → #a, Mes équipes → #mes-equipes
         const teamHash = (t) =>
           !t ? "" : t === MINE ? "#mes-equipes" : "#" + t.replace(/^VSVC\s+/i, "").toLowerCase();
@@ -2603,12 +2671,18 @@
           const k = ymd(day);
           return [...others.filter((o) => ymd(o.start) <= k && k < ymd(o.end)), ...dayMatches(day)];
         };
+        // à partager : les matchs seulement (les entraînements, s'il n'y a que ça ce jour-là)
+        const dayShared = (day) => {
+          const all = dayMatches(day);
+          const only = all.filter((m) => !m.training);
+          return only.length ? only : all;
+        };
         const dayText = (day) => {
           const isToday = day.toDateString() === new Date().toDateString();
           return [
             `🏐 *VSVC – ${isToday ? "aujourd'hui " + dm(day) : LONG.format(day)}*`,
             "",
-            ...dayMatches(day).map(lineText),
+            ...dayShared(day).map(lineText),
             "",
             siteUrl(),
           ].join("\n");
@@ -2679,7 +2753,8 @@
           for (let d = new Date(first); d <= last || d.getDay() !== 1; d.setDate(d.getDate() + 1)) {
             const k = ymd(d);
             const list = byDay.get(k) || [];
-            const nMatch = list.filter((x) => !x.info).length;
+            const nMatch = list.filter((x) => !x.info && !x.training).length;
+            const trains = list.filter((x) => x.training);
             // seuls les jours avec quelque chose sont cliquables
             const b = document.createElement(list.length ? "button" : "div");
             b.className = "day";
@@ -2693,6 +2768,7 @@
               [
                 LONG.format(d),
                 nMatch ? `${nMatch} match${nMatch > 1 ? "s" : ""}` : "",
+                trains.length ? `${trains.length} entraînement${trains.length > 1 ? "s" : ""}` : "",
                 ...list.filter((x) => x.info).map((x) => x.title),
               ]
                 .filter(Boolean)
@@ -2703,7 +2779,7 @@
             n.textContent = d.getDate();
             const evs = document.createElement("span");
             evs.className = "evs";
-            for (const m of list) {
+            for (const m of list.filter((x) => !x.training)) {
               const e = document.createElement("span");
               e.className = "ev " + (m.info ? "info" : m.cancelled ? "x" : m.home ? "home" : "away");
               const i = document.createElement("span");
@@ -2713,6 +2789,19 @@
               t.textContent = m.info ? m.title : teamOf(m);
               e.append(i, t);
               e.title = m.info ? m.title : lineText(m);
+              evs.append(e);
+            }
+            // entraînements : un 🏐 par entraînement, sans texte, côte à côte après les matchs (le détail est dans la fiche du jour)
+            if (trains.length) {
+              const e = document.createElement("span");
+              e.className = "ev train";
+              for (const x of trains) {
+                const i = document.createElement("span");
+                i.className = "i";
+                i.textContent = icon(x); // ❌ si annulé
+                e.append(i);
+              }
+              e.title = trains.map(lineText).join("\n");
               evs.append(e);
             }
             b.append(n, evs);
@@ -2999,7 +3088,7 @@
           }
           // fiche d'un jour : « Partager la journée » dans l'en-tête, s'il y a au moins deux matchs ce jour-là
           const sb = $("mdShare");
-          sb.hidden = !(wholeDay && dayMatches(day).length > 1); // un seul match : « Partager le match » suffit
+          sb.hidden = !(wholeDay && dayShared(day).length > 1); // un seul match : « Partager le match » suffit
           // téléphone : « Partager » seul, pour que la date tienne sur une ligne
           shareBtn(sb, innerWidth <= 480 ? "Partager" : "Partager la journée");
           sb.onclick = () => {
@@ -3128,7 +3217,7 @@
           if (state.team && !byWeek()) {
             // vue équipe : mois de son prochain match
             const of = teamFilter(state.team), now = new Date();
-            const next = events.find((m) => m.start >= now && of(m));
+            const next = events.find((m) => m.start >= now && !m.training && of(m));
             ref = next ? next.start : null;
           } else ref = state.d ? new Date() : new Date(mondayOf(state.w).getTime() + 3 * DAY);
           if (ref) calM = new Date(ref.getFullYear(), ref.getMonth(), 1);
@@ -3326,6 +3415,29 @@
             light-dark(#ffcbb0, #4a0f58) 60%,
             light-dark(#ffe6bf, #a3245f) 100%
           );
+      }
+      /* texture de ballon : l'emoji 🏐 en grand, rogné en haut et en bas, fondu dans le ciel ; écrit en texte,
+         donc dessiné par l'appareil (celui d'Apple sur iPhone et Mac), sans image à fournir ni à créditer */
+      header .banner .skin {
+        position: absolute;
+        z-index: -1; /* derrière le soleil et le palmier */
+        left: clamp(62px, 12%, 80px); /* derrière « VSVC » */
+        top: 50%;
+        height: 165%;
+        aspect-ratio: 1;
+        transform: translate(-50%, -50%) rotate(-20deg);
+        container-type: size; /* l'emoji suit la hauteur du bandeau (cqh) */
+        /* transparence : plus forte en sombre, pour que le texte clair reste lisible */
+        -webkit-mask: linear-gradient(light-dark(rgb(0 0 0 / 0.42), rgb(0 0 0 / 0.22)) 0 0);
+        mask: linear-gradient(light-dark(rgb(0 0 0 / 0.42), rgb(0 0 0 / 0.22)) 0 0);
+      }
+      header .banner .skin::before {
+        content: "🏐";
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        font: normal 100cqh / 1 "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
       }
       /* soleil qui se couche derrière le filet (style VSVC VI seulement) */
       [data-style="vi"] header .banner::before {
