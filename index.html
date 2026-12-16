@@ -3423,7 +3423,7 @@
         z-index: -1; /* derrière le soleil et le palmier */
         left: clamp(62px, 12%, 80px); /* derrière « VSVC » */
         top: 50%;
-        height: 165%;
+        height: 264%; /* plus grand que le ballon : sur Android et Windows l'emoji est plus large, le masque le couperait */
         aspect-ratio: 1;
         transform: translate(-50%, -50%) rotate(-20deg);
         container-type: size; /* l'emoji suit la hauteur du bandeau (cqh) */
@@ -3437,7 +3437,7 @@
         inset: 0;
         display: grid;
         place-items: center;
-        font: normal 100cqh / 1 "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+        font: normal 62.5cqh / 1 "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
       }
       /* soleil qui se couche derrière le filet (style VSVC VI seulement) */
       [data-style="vi"] header .banner::before {
