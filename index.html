@@ -2929,7 +2929,7 @@
         };
         function shareEv(m) {
           // fiche d'un match : « Partager le match » (à côté de « Partager la journée ») ; autres événements : « Partager »
-          const label = m.info ? "Partager" : "Partager le match";
+          const label = m.info || m.training ? "Partager" : "Partager le match";
           const b = document.createElement("button");
           b.type = "button";
           b.className = "copy";
