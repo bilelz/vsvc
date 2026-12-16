@@ -2107,7 +2107,8 @@
         function toMatch(ev) {
           if (!ev.start || !ev.start.dateTime || ev.status === "cancelled")
             return null; // ignore les événements "journée entière"
-          const title = String(ev.summary || "");
+          // « VSVC1 », « VSVCA » écrits sans espace : lus « VSVC 1 », « VSVC A »
+          const title = String(ev.summary || "").replace(/\bVSVC(?=[\dA-Z]\b)/gi, "VSVC ");
           const loc = String(ev.location || "");
           const cancelled = /^\W*(annul|report)/i.test(title);
           const home =
@@ -2172,11 +2173,12 @@
           const today = new Date();
           today.setHours(0, 0, 0, 0);
           const weekly = byWeek();
+          const isNew = state.team === NEW; // pas de match : on parle d'entraînements
           if (state.team && !weekly) {
             const of = teamFilter(state.team);
             return {
-              head: `${whoName(state.team)} – prochains matchs`,
-              empty: "Aucun match à venir",
+              head: `${whoName(state.team)} – ${isNew ? "prochains entraînements" : "prochains matchs"}`,
+              empty: isNew ? "Aucun entraînement à venir" : "Aucun match à venir",
               list: events.filter((m) => m.start >= today && of(m)),
             };
           }
@@ -2194,10 +2196,10 @@
             // les dates de la semaine affichée, pour ne pas la confondre avec la semaine en cours
             empty: state.d
               ? "Aucun match aujourd'hui"
-              : `Aucun match du ${JOURS[from.getDay()].toLowerCase()} ${dm(from)} au ${JOURS[sun.getDay()].toLowerCase()} ${dm(sun)}`,
+              : `${isNew ? "Aucun entraînement" : "Aucun match"} du ${JOURS[from.getDay()].toLowerCase()} ${dm(from)} au ${JOURS[sun.getDay()].toLowerCase()} ${dm(sun)}`,
             list: events.filter((m) => m.start >= from && m.start < to && keep(m)),
             // si la période est vide : le prochain match après elle
-            next: events.find((m) => m.start >= to && !m.cancelled && !m.training && keep(m)),
+            next: events.find((m) => m.start >= to && !m.cancelled && (isNew || !m.training) && keep(m)),
           };
         }
 
@@ -2220,7 +2222,8 @@
 
         function render() {
           const s = selection();
-          const matches = s.list.filter((m) => !m.training);
+          const isNew = state.team === NEW; // Loisirs : leurs entraînements sont la liste, rien à replier
+          const matches = isNew ? s.list : s.list.filter((m) => !m.training);
           const nTrain = s.list.length - matches.length;
           const shown = showTrain ? s.list : matches;
           {
@@ -2251,7 +2254,7 @@
               const b = document.createElement("button");
               b.type = "button";
               b.className = "next";
-              b.textContent = `Prochain match : ${JOURS[n.start.getDay()].toLowerCase()} ${dm(n.start)} · ${n.title} →`;
+              b.textContent = `${isNew ? "Prochain entraînement" : "Prochain match"} : ${JOURS[n.start.getDay()].toLowerCase()} ${dm(n.start)} · ${n.title} →`;
               b.onclick = () =>
                 go({
                   wk: !!state.team, // reste sur le même « qui »
@@ -2379,7 +2382,7 @@
             "",
             ...(matches.length
               ? matches.map(lineText)
-              : [s.empty, ...(s.next ? ["", "Prochain match :", lineText(s.next)] : [])]),
+              : [s.empty, ...(s.next ? ["", isNew ? "Prochain entraînement :" : "Prochain match :", lineText(s.next)] : [])]),
             "",
             // lien vers le site, sur l'équipe affichée (pas « Mes équipes » : propre à chacun)
             siteUrl(state.team !== MINE ? teamHash(state.team) : ""),
@@ -2389,7 +2392,7 @@
           {
             const home = !state.d && state.w === 0 && !state.wk;
             const label = !byWeek()
-              ? "Prochains matchs"
+              ? isNew ? "Prochains entraînements" : "Prochains matchs"
               : state.w === 0
                 ? "Cette semaine"
                 : "Semaine du " + dm(mondayOf(state.w));
@@ -2398,7 +2401,7 @@
               // en clair, sous la période : ce que fait le bouton
               const back = document.createElement("small");
               back.className = "back";
-              back.textContent = state.team ? "Revenir aux prochains matchs" : "Revenir à cette semaine";
+              back.textContent = isNew ? "Revenir aux prochains entraînements" : state.team ? "Revenir aux prochains matchs" : "Revenir à cette semaine";
               $("week").append(back);
             }
             $("week").setAttribute("aria-pressed", home);
@@ -2443,7 +2446,7 @@
             const want = "vsvc " + h.replace(/^equipe-vsvc-/, "").replace(/-/g, " ");
             state.team =
               [...teamLabels.keys()]
-                .find((v) => v && v.toLowerCase() === want) || "";
+                .find((v) => v && (v.toLowerCase() === want || (v === NEW && want === "vsvc loisirs"))) || "";
           }
         }
 
@@ -2460,19 +2463,45 @@
         };
         // équipes suivies qui existent encore dans l'agenda
         const myTeams = () => [...favs].filter((t) => teamLabels.has(t));
-        // entraînement sans équipe nommée : pour qui ? « mixte » → les équipes mixtes ;
-        // « (tous) » ou « Entrainement » tout court → toutes ; autre précision (« nouveaux »…) → aucune
-        const trainFor = (m) => {
-          if (!m.training || /VSVC\s+\w/i.test(m.raw)) return "";
-          if (/mixte/i.test(m.raw)) return "mixte";
-          const rest = m.raw.replace(/entra[iî]nements?|(annul|report)ée?s?/gi, "").replace(/[^\p{L}\d]+/gu, " ").trim();
-          return !rest || /^(pour )?(tous|toutes)\b/i.test(rest) ? "tous" : "";
+        // « Loisirs » : adhérents sans compétition, comptés comme une équipe ; leurs entraînements tiennent lieu de matchs
+        // (dans l'agenda, ils s'appellent « nouveaux » : « Entrainement nouveaux »)
+        const NEW = "Loisirs";
+        const NEW_RE = /nouve(aux|lles)|loisirs?/i;
+        // titre court d'un entraînement : « Entrainement 1 4 » → « Entrainement VSVC 1, VSVC 4 »
+        // (pas « terrain 2 », « 2 terrains », « 4 janvier », « A Coubron »…)
+        const longTitle = (title) => {
+          const ids = [...teamLabels.keys()].filter((t) => t !== NEW).map((t) => t.replace(/^VSVC\s+/i, ""));
+          if (!ids.length) return title;
+          return title
+            .replace(new RegExp(`(^|[^\\p{L}\\d:.])(${ids.join("|")})(?![\\p{L}\\d:.])`, "gu"), (all, sep, id, at) => {
+              const before = title.slice(0, at + sep.length);
+              const after = title.slice(at + all.length);
+              if (/(vsvc|terrains?|salles?|gymnases?|courts?|n°|\ble|\bau|-)\s*$/i.test(before)) return all;
+              const ok = /^\d/.test(id)
+                ? !/^\s*(terrains?|[ée]quipes?|salles?|gymnases?|places?|personnes|h\b|h\d|heures?|min|janv|f[ée]v|mars|avr|mai\b|juin|juil|ao[uû]t|sept|oct|nov|d[ée]c)/i.test(after)
+                : /^\s*($|[/,+&)(;:–-]|et\s|ou\s|sauf|vsvc|mixte|comp[ée]t|nouve|loisir|[A-Z\d](?![\p{L}\d]))/iu.test(after);
+              return ok ? `${sep}VSVC ${id}` : all;
+            })
+            .replace(/(VSVC\s+[A-Z\d]+)\s*(?:[/,+&]|et\s)?\s*(?=VSVC\s)/g, "$1, ");
+        };
+        // équipe citée dans un bout de titre d'entraînement : par son nom ou par son groupe
+        // (« compét » : celles qui jouent en championnat, hors mixtes ; « VSVC A (Mixte) » ne cite que VSVC A)
+        const cites = (t, x) => {
+          if (teamRe(t).test(x)) return true;
+          const g = x.replace(/VSVC\s+[\w-]+\s*\([^)]*\)/gi, "");
+          if (t === NEW) return NEW_RE.test(g);
+          return /mixte/i.test(teamLabels.get(t) || "") ? /mixte/i.test(g) : /comp[ée]t/i.test(g);
         };
         // un match ou un entraînement concerne-t-il cette équipe ?
         const concerns = (t, m) => {
-          if (teamRe(t).test(m.raw)) return true;
-          const who = trainFor(m);
-          return who === "tous" || (who === "mixte" && /mixte/i.test(teamLabels.get(t) || ""));
+          if (!m.training) return teamRe(t).test(m.raw);
+          // « … sauf mixte », « … sauf 1 et 2 » : ce qui suit « sauf » retire des équipes
+          const [who, ...ex] = m.raw.split(/\bsauf\b/i);
+          if (ex.some((x) => cites(t, x))) return false;
+          if (cites(t, who)) return true;
+          // « (tous) » ou « Entrainement » tout court : toutes les équipes
+          const rest = who.replace(/entra[iî]nements?|(annul|report)ée?s?/gi, "").replace(/[^\p{L}\d]+/gu, " ").trim();
+          return !rest || /^(pour )?(tous|toutes)(?!\p{L})/iu.test(rest);
         };
         // un match concerne-t-il une équipe suivie ?
         const isFav = (m) => [...favs].some((t) => teamLabels.has(t) && concerns(t, m));
@@ -2488,7 +2517,7 @@
         // barre des équipes : les équipes suivies en tête, marquées ★
         function drawTeams() {
           const teams = [...teamLabels.keys()].sort(
-            (a, b) => favs.has(b) - favs.has(a) || a.localeCompare(b, "fr", { numeric: true }),
+            (a, b) => favs.has(b) - favs.has(a) || (a === NEW) - (b === NEW) || a.localeCompare(b, "fr", { numeric: true }),
           );
           $("team").textContent = "";
           // « Tous » : la vue d'ensemble (tout le club), toujours en premier
@@ -3196,7 +3225,7 @@
           if (state.team && !byWeek()) {
             // vue équipe : mois de son prochain match
             const of = teamFilter(state.team), now = new Date();
-            const next = events.find((m) => m.start >= now && !m.training && of(m));
+            const next = events.find((m) => m.start >= now && (state.team === NEW || !m.training) && of(m));
             ref = next ? next.start : null;
           } else ref = state.d ? new Date() : new Date(mondayOf(state.w).getTime() + 3 * DAY);
           if (ref) calM = new Date(ref.getFullYear(), ref.getMonth(), 1);
@@ -3238,7 +3267,7 @@
               .filter(Boolean)
               .sort((a, b) => a.start - b.start);
             // « VSVC A (Mixte) » : id = VSVC A (filtre, lien), libellé avec la catégorie
-            for (const m of events)
+            for (const m of events.filter((x) => !x.training))
               for (const [, id, cat] of m.raw.matchAll(
                 /\bVSVC\s+([\w-]+)(?:\s*(\((?!poule)[^)]*\)))?/gi,
               )) {
@@ -3247,6 +3276,11 @@
                   teamLabels.set(t, t + " " + cat);
                 else if (!teamLabels.has(t)) teamLabels.set(t, t);
               }
+            for (const m of events.filter((x) => x.training)) {
+              if (NEW_RE.test(m.raw)) teamLabels.set(NEW, NEW + " (Nouveaux)");
+              m.raw = longTitle(m.raw);
+              m.title = longTitle(m.title);
+            }
             drawTeams();
             // lien partagé vers un événement : mémorisé avant render(), qui nettoie l'adresse
             const shared = decodeURIComponent(location.hash.slice(1));
