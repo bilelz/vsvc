@@ -377,18 +377,6 @@
         text-transform: uppercase;
         letter-spacing: 0.01em;
       }
-      [data-style="vi"] header h1 .brand {
-        /* en clair, teintes plus soutenues : le jaune ne se lisait pas sur le ciel rose */
-        background: linear-gradient(
-          90deg,
-          light-dark(#d10f63, #ff2e88),
-          light-dark(#e6531c, #ff8a3d) 55%,
-          light-dark(#d9790a, #ffd166)
-        );
-        -webkit-background-clip: text;
-        background-clip: text;
-        filter: drop-shadow(0 0 14px rgb(255 46 136 / 0.35));
-      }
       [data-style="vi"] .nav button[aria-pressed="true"],
       [data-style="vi"] .teams button[aria-pressed="true"] {
         background:
@@ -426,15 +414,6 @@
       }
       header h1 {
         font-size: clamp(30px, 6vw, 44px);
-      }
-      header h1 .brand {
-        /* place pour la pente de l'italique : le dégradé est découpé sur la boîte du texte */
-        padding-right: 0.15em;
-        margin-right: -0.15em;
-        background: linear-gradient(90deg, var(--court), var(--orange));
-        -webkit-background-clip: text;
-        background-clip: text;
-        color: transparent;
       }
       header p {
         margin: 2px 0 0;
@@ -3475,11 +3454,6 @@
       header .bar:active {
         transform: scale(0.98);
       }
-      header h1 .brand {
-        background: linear-gradient(90deg, light-dark(#d94f7c, #ff7aa2), light-dark(#e8833f, #ffb36b));
-        -webkit-background-clip: text;
-        background-clip: text;
-      }
       header p {
         color: light-dark(#7d4569, #e6bcd9);
       }
@@ -3495,11 +3469,11 @@
         padding-bottom: calc(40vmin + env(safe-area-inset-bottom));
       }
       /* Titre « VSVC » comme l'icône : « VS » blanc, « VC » en dégradé coucher de soleil,
-         gros contour violet foncé et ombre portée (style VSVC VI seulement) */
-      :root[data-style="vi"] header h1 .brand {
+         gros contour violet foncé et ombre portée (dans les deux styles) */
+      header h1 .brand {
         display: inline-block;
-        background: none;
-        color: inherit;
+        font-style: italic;
+        letter-spacing: 0.01em;
         /* marge pour l'italique, le contour et l'ombre, sinon le « C » est coupé */
         padding: 0 0.2em 0.06em 0;
         margin-right: -0.2em;
@@ -3508,10 +3482,10 @@
           drop-shadow(0 2px 0 #1a0526) drop-shadow(0 -2px 0 #1a0526)
           drop-shadow(3px 4px 0 rgb(26 5 38 / 0.45));
       }
-      :root[data-style="vi"] header h1 .brand .vs {
+      header h1 .brand .vs {
         color: #fff;
       }
-      :root[data-style="vi"] header h1 .brand .vc {
+      header h1 .brand .vc {
         /* place pour la pente de l'italique : le dégradé est découpé sur la boîte du texte */
         padding-right: 0.2em;
         margin-right: -0.2em;
