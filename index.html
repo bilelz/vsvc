@@ -1410,6 +1410,38 @@
       .md a.loc:hover {
         color: var(--ink);
       }
+      /* icône « copier » à côté du nom : 40 px à toucher, sans agrandir la ligne */
+      .md-top {
+        display: flex;
+        align-items: flex-start;
+        gap: 2px;
+      }
+      .md-top h4 {
+        min-width: 0;
+      }
+      .md-copy {
+        flex: none;
+        display: grid;
+        place-items: center;
+        width: 40px;
+        height: 40px;
+        margin: -8px 0;
+        padding: 0;
+        border: 0;
+        border-radius: 999px;
+        background: none;
+        color: var(--mute);
+        font: inherit;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      .md-copy:hover {
+        color: var(--ink);
+      }
+      .md-copy svg {
+        width: 17px;
+        height: 17px;
+      }
       .md-links {
         display: flex;
         flex-wrap: wrap;
@@ -2178,8 +2210,9 @@
         // destination abrégée : « Saint-Ouen » → « St-Ouen », « Sainte-… » → « Ste-… »
         const shortTown = (t) =>
           t.replace(/\bsaint(e?)([\s-])/gi, (_, e, sep) => (e ? "Ste" : "St") + sep);
-        const lineText = (m) =>
-          `${JOURS[m.start.getDay()]} ${dm(m.start)} ${icon(m)} ${m.title}${!m.home && !m.cancelled && m.town ? " @ " + shortTown(m.town) : ""}`;
+        const lineText = (m) => `${JOURS[m.start.getDay()]} ${dm(m.start)} ${nameText(m)}`;
+        const nameText = (m) =>
+          `${icon(m)} ${m.title}${!m.home && !m.cancelled && m.town ? " @ " + shortTown(m.town) : ""}`;
         const teamRe = (t) =>
           new RegExp(
             "(^|[^\\w])" +
@@ -2952,6 +2985,31 @@
           };
           return b;
         }
+        // « Copier » : une seule ligne, à coller dans un sondage (« Lun. 21/12 🏐 Entrainement · 18h30 »)
+        // sans la date si c'est aujourd'hui, sans l'heure à partir de 20h (l'heure habituelle)
+        const pollText = (m) =>
+          (ymd(m.start) === ymd(new Date()) ? nameText(m) : lineText(m)) +
+          (m.start.getHours() >= 20 ? "" : " · " + hm(m.start));
+        function copyEv(m) {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "md-copy";
+          b.title = "Copier le nom";
+          b.setAttribute("aria-label", "Copier le nom");
+          const ic = $("copy").querySelector(".ic-copy").cloneNode(true);
+          b.append(ic);
+          b.onclick = async () => {
+            track("partage-copie");
+            const ok = await copyText(pollText(m));
+            b.textContent = ok ? "✓" : "✕"; // un instant, à la place de l'icône
+            b.setAttribute("aria-label", ok ? "Copié" : "Copie impossible");
+            setTimeout(() => {
+              b.replaceChildren(ic);
+              b.setAttribute("aria-label", "Copier le nom");
+            }, 2000);
+          };
+          return b;
+        }
         // « Signaler un changement » : un capitaine indique la nouvelle date (même heure), puis l'envoie
         // par la fenêtre de partage du téléphone (il choisit lui-même le destinataire)
         // avec le lien de l'événement dans Google Agenda, pour le modifier vite
@@ -3083,7 +3141,10 @@
               a.append(row);
             } else {
               t.textContent = icon(m) + " " + m.title;
-              a.append(t, p("", (m.home ? "Domicile" : "Extérieur") + " · " + hm(m.start) + (m.end ? " – " + hm(m.end) : "")));
+              const top = document.createElement("div"); // le nom, et l'icône « copier » juste à côté
+              top.className = "md-top";
+              top.append(t, copyEv(m));
+              a.append(top, p("", (m.home ? "Domicile" : "Extérieur") + " · " + hm(m.start) + (m.end ? " – " + hm(m.end) : "")));
               if (m.loc) a.append(locLine(m.loc));
               // poule : la ligne elle-même ouvre la page de la poule sur le site FSGT
               if (m.poolName && m.pool) {
