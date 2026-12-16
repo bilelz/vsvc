@@ -3321,6 +3321,29 @@
             }
           };
         }
+        /* ===== Retour sur l'appli : sur téléphone, elle est mise en pause et non fermée ===== */
+        // au retour, on recharge la page si une nouvelle version du site est en ligne,
+        // ou après 30 min d'absence (matchs et « aujourd'hui » à jour)
+        {
+          const MIN = 60e3;
+          let left = 0; // moment où l'appli est passée à l'arrière-plan
+          document.addEventListener("visibilitychange", async () => {
+            if (document.visibilityState === "hidden") {
+              left = Date.now();
+              return;
+            }
+            const away = left ? Date.now() - left : 0;
+            if (away < MIN) return;
+            try {
+              const r = await fetch(location.pathname, { method: "HEAD", cache: "no-cache" });
+              if (!r.ok) return;
+              // dates à la seconde : celle du site en ligne et celle de la page ouverte
+              const newer = Date.parse(r.headers.get("last-modified")) > Date.parse(document.lastModified);
+              // une fiche ou un formulaire ouvert : on ne coupe pas, ce sera au prochain retour
+              if ((newer || away > 30 * MIN) && !document.querySelector("dialog[open]")) location.reload();
+            } catch (e) {} // hors ligne : on garde la page affichée
+          });
+        }
         window.addEventListener("hashchange", () => {
           const ev = evFromHash(decodeURIComponent(location.hash.slice(1)));
           if (ev) {
