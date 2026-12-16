@@ -2679,18 +2679,13 @@
           const k = ymd(day);
           return [...others.filter((o) => ymd(o.start) <= k && k < ymd(o.end)), ...dayMatches(day)];
         };
-        // à partager : les matchs seulement (les entraînements, s'il n'y a que ça ce jour-là)
-        const dayShared = (day) => {
-          const all = dayMatches(day);
-          const only = all.filter((m) => !m.training);
-          return only.length ? only : all;
-        };
+        // à partager : tout ce qui se joue ce jour-là, matchs et entraînements
         const dayText = (day) => {
           const isToday = day.toDateString() === new Date().toDateString();
           return [
             `🏐 *VSVC – ${isToday ? "aujourd'hui " + dm(day) : LONG.format(day)}*`,
             "",
-            ...dayShared(day).map(lineText),
+            ...dayMatches(day).map(lineText),
             "",
             siteUrl(),
           ].join("\n");
@@ -3096,7 +3091,7 @@
           }
           // fiche d'un jour : « Partager la journée » dans l'en-tête, s'il y a au moins deux matchs ce jour-là
           const sb = $("mdShare");
-          sb.hidden = !(wholeDay && dayShared(day).length > 1); // un seul match : « Partager le match » suffit
+          sb.hidden = !(wholeDay && dayMatches(day).length > 1); // un seul événement : son propre bouton suffit
           // téléphone : « Partager » seul, pour que la date tienne sur une ligne
           shareBtn(sb, innerWidth <= 480 ? "Partager" : "Partager la journée");
           sb.onclick = () => {
