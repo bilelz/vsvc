@@ -773,7 +773,7 @@
         color: var(--mute);
         margin: 8px 0;
       }
-      /* « Prochain match : … » sous une semaine vide : lien vers sa semaine */
+      /* « Prochain match : … » sous une semaine sans match : lien vers sa semaine */
       .box .empty .next {
         display: block;
         margin-top: 6px;
@@ -836,27 +836,14 @@
         display: flex;
         gap: 6px;
       }
-      /* « 🏐 4 entraînements cette semaine · Afficher » : discret, sous la liste */
-      .trains {
-        display: block;
-        margin-top: 10px;
-        padding: 6px 0;
-        border: 0;
-        background: none;
-        font: inherit;
-        font-size: 15px;
-        color: var(--mute);
-        text-align: left;
-        cursor: pointer;
+      /* vue d'une équipe : « 🏐 Afficher les entraînements », même forme que Partager, sur sa propre ligne */
+      .copy.trains {
+        display: flex;
+        height: 36px;
+        margin-top: 12px;
+        padding: 0 14px;
       }
-      .trains b {
-        font-weight: 600;
-        color: var(--ink);
-      }
-      .trains:hover b {
-        text-decoration: underline;
-      }
-      .trains[hidden] {
+      .copy.trains[hidden] {
         display: none;
       }
       .box-foot {
@@ -903,8 +890,8 @@
           </div>
         </div>
         <ul id="list"></ul>
-        <!-- entraînements repliés par défaut : la liste ne montre que les matchs -->
-        <button class="trains" id="trains" type="button" aria-controls="list" hidden></button>
+        <!-- « prochains matchs » d'une équipe : entraînements repliés par défaut -->
+        <button class="copy trains" id="trains" type="button" aria-controls="list" hidden></button>
         <div class="box-foot">
           <!-- jours de match, semaine en cours : récap des matchs du jour (terrains pris le soir) -->
           <button class="copy" id="shareToday" hidden>Partager les matchs du jour</button>
@@ -1113,7 +1100,7 @@
         color: var(--mute);
       }
       /* aujourd'hui : la date en couleur d'accent */
-      .box li.today :is(.dn, .dd) {
+      .box li:is(.today, .now) :is(.dn, .dd) {
         color: var(--court);
         font-weight: 700;
       }
@@ -1121,6 +1108,37 @@
         .box li.pick {
           grid-template-columns: 1.7em minmax(0, 1fr);
         }
+      }
+      /* entraînement : ligne fine sans carte, sous les matchs du jour, pour que les matchs ressortent
+         (36 px de haut : assez pour le doigt) */
+      .box li.pick.train {
+        min-height: 36px;
+        box-sizing: border-box;
+        padding-top: 0;
+        padding-bottom: 0;
+        align-content: center;
+        background: none;
+        color: var(--mute);
+      }
+      .box li.pick.train.same {
+        margin-top: 0;
+      }
+      .box li.pick.train .tt {
+        color: inherit;
+      }
+      .box li.pick.train .d {
+        top: 1px;
+        color: var(--ink);
+      }
+      .box li.pick.train::after {
+        width: 6px;
+        height: 6px;
+        right: 11px;
+        border-width: 2px 2px 0 0;
+        opacity: 0.5;
+      }
+      .box li.pick.train:hover {
+        background: color-mix(in srgb, var(--ink) 4%, transparent);
       }
       /* match déjà joué : estompé */
       .box li.past {
@@ -2010,7 +2028,8 @@
           API_KEY: "AIzaSyAAfWv8kxk8uyv6l0WD1TAUjf7tfqno1VQ",
           SEASON_START: "2026-09-01T00:00:00+02:00",
           SEASON_END: "2027-07-01T00:00:00+02:00",
-          HOME_KEYS: ["grosmaire", "jean colin", "jean corlin", "coubron"],
+          // à domicile : nos gymnases, ou juste la ville (« Vaujours », « Coubron »)
+          HOME_KEYS: ["grosmaire", "jean colin", "jean corlin", "vaujours", "coubron"],
           CACHE_MIN: 5,
           // « Signaler un report » dans la fiche d'un match : à activer (true) pour les matchs retour ;
           // en attendant, vsvc.fr/?report l'active seulement pour qui ouvre ce lien
@@ -2111,9 +2130,9 @@
           const title = String(ev.summary || "").replace(/\bVSVC(?=[\dA-Z]\b)/gi, "VSVC ");
           const loc = String(ev.location || "");
           const cancelled = /^\W*(annul|report)/i.test(title);
-          const home =
-            /^🏠/u.test(title) ||
-            CONFIG.HOME_KEYS.some((k) => norm(loc + " " + title).includes(k));
+          // « 12 rue de Vaujours, Livry » : une rue d'une autre ville, pas chez nous
+          const place = norm(loc + " " + title).replace(/\b(rue|av|avenue|route|rte|chemin|chem|boulevard|bd)\b\.? (de )?(vaujours|coubron)/g, "");
+          const home = /^🏠/u.test(title) || CONFIG.HOME_KEYS.some((k) => place.includes(k));
           const clean = title
             .replace(/^(🏠|✈️)\s*/u, "")
             .replace(/\s*\(Poule [^)]*\)\s*$/, "")
@@ -2198,8 +2217,8 @@
               ? "Aucun match aujourd'hui"
               : `${isNew ? "Aucun entraînement" : "Aucun match"} du ${JOURS[from.getDay()].toLowerCase()} ${dm(from)} au ${JOURS[sun.getDay()].toLowerCase()} ${dm(sun)}`,
             list: events.filter((m) => m.start >= from && m.start < to && keep(m)),
-            // si la période est vide : le prochain match après elle
-            next: events.find((m) => m.start >= to && !m.cancelled && (isNew || !m.training) && keep(m)),
+            // le prochain match après cette période (et pas déjà joué, si on regarde une semaine passée)
+            next: events.find((m) => m.start >= to && m.start >= today && !m.cancelled && (isNew || !m.training) && keep(m)),
           };
         }
 
@@ -2213,7 +2232,7 @@
         }
         let trackedTeam = "";
 
-        // entraînements affichés dans la liste ? (repliés à chaque ouverture du site, rien d'enregistré)
+        // entraînements dépliés ? (repliés à chaque ouverture, rien d'enregistré)
         let showTrain = false;
         $("trains").onclick = () => {
           showTrain = !showTrain;
@@ -2222,10 +2241,13 @@
 
         function render() {
           const s = selection();
-          const isNew = state.team === NEW; // Loisirs : leurs entraînements sont la liste, rien à replier
+          const isNew = state.team === NEW; // Loisirs : leurs entraînements sont la liste, en cartes comme des matchs
           const matches = isNew ? s.list : s.list.filter((m) => !m.training);
-          const nTrain = s.list.length - matches.length;
-          const shown = showTrain ? s.list : matches;
+          // les matchs en cartes, puis les entraînements du jour en lignes fines
+          const thin = (m) => m.training && !isNew;
+          // les matchs d'abord : entraînements derrière un bouton ; semaine sans match : affichés directement, sans bouton
+          const nTrain = byWeek() && !matches.length ? 0 : s.list.length - matches.length;
+          const shown = [...(nTrain && !showTrain ? matches : s.list)].sort((a, b) => ymd(a.start).localeCompare(ymd(b.start)) || thin(a) - thin(b) || a.start - b.start);
           {
             const emo = document.createElement("span");
             emo.className = "emo";
@@ -2243,26 +2265,12 @@
           }
           const ul = $("list");
           ul.textContent = "";
+          // « Aucun match… » : seulement si rien n'est affiché, pas même un entraînement
           if (!shown.length) {
             const p = document.createElement("li");
             p.className = "empty";
             p.style.display = "block";
             p.textContent = s.empty;
-            if (s.next) {
-              // « Prochain match : sam. 19/12 · VSVC 1 – … » : ouvre la semaine de ce match
-              const n = s.next;
-              const b = document.createElement("button");
-              b.type = "button";
-              b.className = "next";
-              b.textContent = `${isNew ? "Prochain entraînement" : "Prochain match"} : ${JOURS[n.start.getDay()].toLowerCase()} ${dm(n.start)} · ${n.title} →`;
-              b.onclick = () =>
-                go({
-                  wk: !!state.team, // reste sur le même « qui »
-                  d: false,
-                  w: Math.round((startOfWeek(n.start) - mondayOf(0)) / (7 * DAY)), // écart en semaines (arrondi : heure d’été)
-                });
-              p.append(b);
-            }
             ul.append(p);
           }
           // comme la vue Planning de Google Agenda : la date une seule fois par jour,
@@ -2320,7 +2328,7 @@
             }
             li.append(d, i, t);
             li.className =
-              "pick" + (sameDay ? " same" : "") + (past ? " past" : "") + (isToday ? " today" : "") + (fav ? " fav" : "");
+              "pick" + (sameDay ? " same" : "") + (past ? " past" : "") + (isToday ? (thin(m) ? " now" : " today") : "") + (fav ? " fav" : "") + (thin(m) ? " train" : "");
             li.tabIndex = 0;
             li.setAttribute("role", "button");
             li.setAttribute("aria-haspopup", "dialog");
@@ -2344,6 +2352,25 @@
             };
             ul.append(li);
           }
+          // semaine sans match, sous la liste : « Prochain match : sam. 19/12 → », ouvre la semaine de ce match
+          if (s.next && !matches.length) {
+            const n = s.next;
+            const li = document.createElement("li");
+            li.className = "empty";
+            li.style.display = "block";
+            const b = document.createElement("button");
+            b.type = "button";
+            b.className = "next";
+            b.textContent = `${isNew ? "Prochain entraînement" : "Prochain match"} : ${JOURS[n.start.getDay()].toLowerCase()} ${dm(n.start)} →`;
+            b.onclick = () =>
+              go({
+                wk: !!state.team, // reste sur le même « qui »
+                d: false,
+                w: Math.round((startOfWeek(n.start) - mondayOf(0)) / (7 * DAY)), // écart en semaines (arrondi : heure d’été)
+              });
+            li.append(b);
+            ul.append(li);
+          }
           // Classement : poule du prochain match de l'équipe, sinon de son dernier match
           let pool = "";
           if (state.team && state.team !== MINE) {
@@ -2355,15 +2382,8 @@
           }
           // « Partager » le récap : seulement s'il y a des matchs dans la liste
           $("copy").hidden = !matches.length;
-          // « 🏐 4 entraînements cette semaine · Afficher »
           $("trains").hidden = !nTrain;
-          if (nTrain) {
-            const when = !byWeek() ? " à venir" : state.w === 0 ? " cette semaine" : "";
-            const act = document.createElement("b");
-            act.textContent = showTrain ? "Masquer" : "Afficher";
-            $("trains").replaceChildren(`🏐 ${nTrain} entraînement${nTrain > 1 ? "s" : ""}${when} · `, act);
-            $("trains").setAttribute("aria-expanded", showTrain);
-          }
+          $("trains").textContent = `🏐 ${showTrain ? "Masquer" : "Afficher"} les entraînements`;
           // « Partager les matchs du jour » : vue de la semaine en cours, un jour où un match (non annulé) se joue
           $("shareToday").hidden = !(!state.team && state.w === 0 && todayHasMatch());
           $("rank").hidden = !pool;
