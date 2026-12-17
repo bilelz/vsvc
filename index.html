@@ -769,6 +769,19 @@
         text-overflow: ellipsis;
         white-space: nowrap;
       }
+      /* nom + heure (avant 20h) : si la place manque, c'est le nom qui raccourcit, pas l'heure */
+      .box .tg {
+        display: flex;
+        gap: 6px;
+        align-items: baseline;
+        min-width: 0;
+        max-width: 100%;
+      }
+      /* même couleur que le nom (la ville reste en gris) : une heure inhabituelle doit se voir */
+      .box .hr {
+        flex: none;
+        white-space: nowrap;
+      }
       .box .empty {
         color: var(--mute);
         margin: 8px 0;
@@ -2210,6 +2223,7 @@
         // destination abrégée : « Saint-Ouen » → « St-Ouen », « Sainte-… » → « Ste-… »
         const shortTown = (t) =>
           t.replace(/\bsaint(e?)([\s-])/gi, (_, e, sep) => (e ? "Ste" : "St") + sep);
+        const isEarly = (m) => m.start.getHours() < 20; // avant l'heure habituelle : on affiche l'heure
         const lineText = (m) => `${JOURS[m.start.getDay()]} ${dm(m.start)} ${nameText(m)}`;
         const nameText = (m) =>
           `${icon(m)} ${m.title}${!m.home && !m.cancelled && m.town ? " @ " + shortTown(m.town) : ""}`;
@@ -2335,7 +2349,16 @@
             const tt = document.createElement("span");
             tt.className = "tt" + (m.cancelled ? " x" : "");
             tt.textContent = m.title;
-            t.append(tt);
+            // avant 20h (l'heure habituelle) : l'heure juste après le nom, toujours visible
+            if (isEarly(m) && !m.cancelled) {
+              const g = document.createElement("span");
+              g.className = "tg";
+              const h = document.createElement("span");
+              h.className = "hr";
+              h.textContent = "· " + hm(m.start);
+              g.append(tt, h);
+              t.append(g);
+            } else t.append(tt);
             if (!m.home && !m.cancelled && m.town) {
               const a = document.createElement("span");
               a.className = "at";
@@ -2989,7 +3012,7 @@
         // sans la date si c'est aujourd'hui, sans l'heure à partir de 20h (l'heure habituelle)
         const pollText = (m) =>
           (ymd(m.start) === ymd(new Date()) ? nameText(m) : lineText(m)) +
-          (m.start.getHours() >= 20 ? "" : " · " + hm(m.start));
+          (isEarly(m) ? " · " + hm(m.start) : "");
         function copyEv(m) {
           const b = document.createElement("button");
           b.type = "button";
@@ -3666,7 +3689,7 @@
           0 10px 28px -8px rgb(255 46 136 / 0.75);
         color: #fff;
       }
-      .box li.pick.today :is(.tt, .star) {
+      .box li.pick.today :is(.tt, .hr, .star) {
         color: inherit;
       }
       .box li.pick.today .at {
