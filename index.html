@@ -3406,7 +3406,8 @@
 
         /* ===== Démarrage (et rechargement depuis l'en-tête) ===== */
         let loading = false;
-        async function boot(fresh) {
+        // keep : données relues chez Google sans changer la vue (retour sur l'appli après 5 min)
+        async function boot(fresh, keep = false) {
           if (loading) return;
           loading = true;
           $("box").classList.add("wait");
@@ -3416,7 +3417,7 @@
           try {
             if (CONFIG.API_KEY.startsWith("COLLER"))
               throw new Error("Clé API manquante dans CONFIG.API_KEY");
-            const raw = await loadEvents(fresh);
+            const raw = await loadEvents(fresh || keep);
             await minSpin; // laisse le temps de voir le ballon tourner
             others = raw.map(toOther).filter(Boolean);
             events = raw
@@ -3441,10 +3442,11 @@
             drawTeams();
             // lien partagé vers un événement : mémorisé avant render(), qui nettoie l'adresse
             const shared = decodeURIComponent(location.hash.slice(1));
-            if (fresh) state = { w: 0, d: false, team: "" };
+            if (keep);
+            else if (fresh) state = { w: 0, d: false, team: "" };
             else readHash();
             render();
-            const ev = !fresh && evFromHash(shared);
+            const ev = !fresh && !keep && evFromHash(shared);
             if (ev) {
               // arrivée par un lien partagé : pas comptée quand la page est rechargée
               // (onglet déchargé par le téléphone…) ; rien n'est enregistré dans le navigateur
@@ -3453,14 +3455,18 @@
               openDetail(ev.start, [ev]);
             }
           } catch (e) {
-            $("title").textContent = "Impossible de charger les matchs";
-            $("list").textContent = "";
-            const li = document.createElement("li");
-            li.className = "err";
-            li.style.display = "block";
-            li.textContent = e.message;
-            $("list").append(li);
-            console.error(e);
+            // relecture en arrière-plan ratée (hors ligne…) : on garde les matchs affichés
+            if (keep) console.error(e);
+            else {
+              $("title").textContent = "Impossible de charger les matchs";
+              $("list").textContent = "";
+              const li = document.createElement("li");
+              li.className = "err";
+              li.style.display = "block";
+              li.textContent = e.message;
+              $("list").append(li);
+              console.error(e);
+            }
           }
           $("box").classList.remove("wait");
           bar.classList.remove("busy");
@@ -3480,7 +3486,7 @@
         }
         /* ===== Retour sur l'appli : sur téléphone, elle est mise en pause et non fermée ===== */
         // au retour, on recharge la page si une nouvelle version du site est en ligne,
-        // ou après 30 min d'absence (matchs et « aujourd'hui » à jour)
+        // ou après 30 min d'absence ; après 5 min, les matchs sont relus chez Google, sur la même vue
         {
           const MIN = 60e3;
           let left = 0; // moment où l'appli est passée à l'arrière-plan
@@ -3497,8 +3503,9 @@
               // dates à la seconde : celle du site en ligne et celle de la page ouverte
               const newer = Date.parse(r.headers.get("last-modified")) > Date.parse(document.lastModified);
               // une fiche ou un formulaire ouvert : on ne coupe pas, ce sera au prochain retour
-              if ((newer || away > 30 * MIN) && !document.querySelector("dialog[open]")) location.reload();
+              if ((newer || away > 30 * MIN) && !document.querySelector("dialog[open]")) return location.reload();
             } catch (e) {} // hors ligne : on garde la page affichée
+            if (away >= CONFIG.CACHE_MIN * MIN) boot(false, true);
           });
         }
         window.addEventListener("hashchange", () => {
