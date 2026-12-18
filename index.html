@@ -468,7 +468,7 @@
         font-size: 16px;
         font-weight: 700;
       }
-      /* hors de la vue de départ : la période + « Revenir à cette semaine » en dessous, en clair */
+      /* hors de la vue de départ : la période + « Revenir à aujourd'hui » en dessous, en clair */
       .nav #week {
         display: flex;
         flex-direction: column;
@@ -801,6 +801,28 @@
       }
       .box .empty .next:hover {
         text-decoration: underline;
+      }
+      /* « ▸ Déjà passés (3) » en tête de la semaine en cours : discret, en gris */
+      .box li.fold {
+        display: block;
+        padding: 0;
+      }
+      /* sous « Prochain match » : pas de trait, un seul séparateur dans l'encart */
+      .box li.empty + li.fold {
+        border-top: 0;
+        margin-top: -10px;
+      }
+      .box li.fold button {
+        min-height: 36px;
+        padding: 0;
+        border: 0;
+        background: none;
+        font: inherit;
+        color: var(--mute);
+        cursor: pointer;
+      }
+      .box li.fold button:hover {
+        color: var(--ink, inherit);
       }
       /* Copier : discret, en haut à droite de l'encart */
       .copy {
@@ -2286,15 +2308,30 @@
           render();
         };
 
+        // déjà passés de la semaine en cours : repliés derrière « ▸ Déjà passés (3) » (rien d'enregistré)
+        let showPast = false;
+
         function render() {
           const s = selection();
           const isNew = state.team === NEW; // Loisirs : leurs entraînements sont la liste, en cartes comme des matchs
           const matches = isNew ? s.list : s.list.filter((m) => !m.training);
           // les matchs en cartes, puis les entraînements du jour en lignes fines
           const thin = (m) => m.training && !isNew;
-          // les matchs d'abord : entraînements derrière un bouton ; semaine sans match : affichés directement, sans bouton
-          const nTrain = byWeek() && !matches.length ? 0 : s.list.length - matches.length;
-          const shown = [...(nTrain && !showTrain ? matches : s.list)].sort((a, b) => ymd(a.start).localeCompare(ymd(b.start)) || thin(a) - thin(b) || a.start - b.start);
+          const now = new Date();
+          const isPast = (m) => (m.end || m.start) < now;
+          // période en cours (cette semaine, aujourd'hui) : les passés sont toujours repliés ;
+          // une autre semaine : seulement s'il reste quelque chose à venir (une semaine passée s'affiche en entier)
+          const cur = byWeek() && (state.d || state.w === 0);
+          // matchs encore à jouer (période en cours) ; ailleurs, tous les matchs
+          const left = cur ? matches.filter((m) => !isPast(m)) : matches;
+          // les matchs d'abord : entraînements derrière un bouton ;
+          // plus de match à venir dans la semaine : entraînements affichés directement, sans bouton
+          const nTrain = byWeek() && !left.length ? 0 : s.list.length - matches.length;
+          const all = [...(nTrain && !showTrain ? matches : s.list)].sort((a, b) => ymd(a.start).localeCompare(ymd(b.start)) || thin(a) - thin(b) || a.start - b.start);
+          const nPast = cur || all.some((m) => !isPast(m)) ? all.filter(isPast).length : 0;
+          // à venir dans la liste ; passés à part, sous « ▾ Déjà passés » quand on l'ouvre
+          const shown = nPast ? all.filter((m) => !isPast(m)) : all;
+          const pastList = nPast && showPast ? all.filter(isPast) : [];
           {
             const emo = document.createElement("span");
             emo.className = "emo";
@@ -2313,103 +2350,108 @@
           const ul = $("list");
           ul.textContent = "";
           // « Aucun match… » : seulement si rien n'est affiché, pas même un entraînement
-          if (!shown.length) {
+          if (!shown.length && !(all.length && s.next)) {
             const p = document.createElement("li");
             p.className = "empty";
             p.style.display = "block";
-            p.textContent = s.empty;
+            // tout est passé (replié) : rien, « Prochain match » suit ; sinon (fin de saison) « Plus de match cette semaine »
+            p.textContent = all.length
+              ? `Plus ${isNew ? "d'entraînement" : "de match"} ${state.d ? "aujourd'hui" : "cette semaine"}`
+              : s.empty;
             ul.append(p);
           }
           // comme la vue Planning de Google Agenda : la date une seule fois par jour,
           // un séparateur seulement entre deux jours ; les matchs déjà joués sont estompés
-          const now = new Date();
-          let prevDay = "";
-          for (const m of shown) {
-            const li = document.createElement("li");
-            const d = document.createElement("span");
-            d.className = "d";
-            // vue planning : « Lun. » au-dessus, « 14/12 » en dessous
-            const dn = document.createElement("span");
-            dn.className = "dn";
-            dn.textContent = JOURS[m.start.getDay()];
-            const dd = document.createElement("span");
-            dd.className = "dd";
-            dd.textContent = dm(m.start);
-            d.append(dn, " ", dd);
-            const day = ymd(m.start);
-            const sameDay = day === prevDay;
-            prevDay = day;
-            if (sameDay) d.setAttribute("aria-hidden", "true"); // date gardée pour l'alignement, mais invisible
-            const past = (m.end || m.start) < now;
-            const i = document.createElement("span");
-            i.className = "ic";
-            i.textContent = icon(m);
-            const t = document.createElement("span");
-            t.className = "mt";
-            const tt = document.createElement("span");
-            tt.className = "tt" + (m.cancelled ? " x" : "");
-            tt.textContent = m.title;
-            // avant 20h (l'heure habituelle) : l'heure juste après le nom, toujours visible
-            if (isEarly(m) && !m.cancelled) {
-              const g = document.createElement("span");
-              g.className = "tg";
-              const h = document.createElement("span");
-              h.className = "hr";
-              h.textContent = "· " + hm(m.start);
-              g.append(tt, h);
-              t.append(g);
-            } else t.append(tt);
-            if (!m.home && !m.cancelled && m.town) {
-              const a = document.createElement("span");
-              a.className = "at";
-              a.textContent = "· " + shortTown(m.town);
-              t.append(a);
-            }
-            // match d'aujourd'hui (non annulé) : ligne en surbrillance et badge « Match day » (pas pour un entraînement)
-            const isToday = !m.cancelled && day === ymd(now);
-            if (isToday && !m.training) {
-              const bd = document.createElement("span");
-              bd.className = "mday";
-              bd.textContent = "Match day";
-              t.append(bd);
-            }
-            // semaine du club : les matchs des équipes suivies ressortent (★ + gras)
-            const fav = !state.team && !m.info && isFav(m);
-            if (fav) {
-              const st = document.createElement("span");
-              st.className = "star";
-              st.textContent = "★\uFE0E";
-              st.setAttribute("aria-label", "équipe suivie");
-              t.prepend(st);
-            }
-            li.append(d, i, t);
-            li.className =
-              "pick" + (sameDay ? " same" : "") + (past ? " past" : "") + (isToday ? (thin(m) ? " now" : " today") : "") + (fav ? " fav" : "") + (thin(m) ? " train" : "");
-            li.tabIndex = 0;
-            li.setAttribute("role", "button");
-            li.setAttribute("aria-haspopup", "dialog");
-            li.onclick = () => openDetail(m.start, [m]);
-            // clic sur la date : la fiche de la journée (tous les matchs du jour + « Partager la journée »)
-            if (!sameDay) {
-              d.classList.add("dlink");
-              d.title = "Voir la journée";
-              d.onclick = (e) => {
-                e.stopPropagation();
-                const day = new Date(m.start);
-                day.setHours(0, 0, 0, 0);
-                openDetail(day, dayAll(day), true);
-              };
-            }
-            li.onkeydown = (e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                openDetail(m.start, [m]);
+          const addRows = (rows) => {
+            let prevDay = "";
+            for (const m of rows) {
+              const li = document.createElement("li");
+              const d = document.createElement("span");
+              d.className = "d";
+              // vue planning : « Lun. » au-dessus, « 14/12 » en dessous
+              const dn = document.createElement("span");
+              dn.className = "dn";
+              dn.textContent = JOURS[m.start.getDay()];
+              const dd = document.createElement("span");
+              dd.className = "dd";
+              dd.textContent = dm(m.start);
+              d.append(dn, " ", dd);
+              const day = ymd(m.start);
+              const sameDay = day === prevDay;
+              prevDay = day;
+              if (sameDay) d.setAttribute("aria-hidden", "true"); // date gardée pour l'alignement, mais invisible
+              const past = isPast(m);
+              const i = document.createElement("span");
+              i.className = "ic";
+              i.textContent = icon(m);
+              const t = document.createElement("span");
+              t.className = "mt";
+              const tt = document.createElement("span");
+              tt.className = "tt" + (m.cancelled ? " x" : "");
+              tt.textContent = m.title;
+              // avant 20h (l'heure habituelle) : l'heure juste après le nom, toujours visible
+              if (isEarly(m) && !m.cancelled) {
+                const g = document.createElement("span");
+                g.className = "tg";
+                const h = document.createElement("span");
+                h.className = "hr";
+                h.textContent = "· " + hm(m.start);
+                g.append(tt, h);
+                t.append(g);
+              } else t.append(tt);
+              if (!m.home && !m.cancelled && m.town) {
+                const a = document.createElement("span");
+                a.className = "at";
+                a.textContent = "· " + shortTown(m.town);
+                t.append(a);
               }
-            };
-            ul.append(li);
-          }
-          // semaine sans match, sous la liste : « Prochain match : sam. 19/12 → », ouvre la semaine de ce match
-          if (s.next && !matches.length) {
+              // match d'aujourd'hui (non annulé) : ligne en surbrillance et badge « Match day » (pas pour un entraînement)
+              const isToday = !m.cancelled && !past && day === ymd(now); // fini : gris comme les autres passés
+              if (isToday && !m.training) {
+                const bd = document.createElement("span");
+                bd.className = "mday";
+                bd.textContent = "Match day";
+                t.append(bd);
+              }
+              // semaine du club : les matchs des équipes suivies ressortent (★ + gras)
+              const fav = !state.team && !m.info && isFav(m);
+              if (fav) {
+                const st = document.createElement("span");
+                st.className = "star";
+                st.textContent = "★\uFE0E";
+                st.setAttribute("aria-label", "équipe suivie");
+                t.prepend(st);
+              }
+              li.append(d, i, t);
+              li.className =
+                "pick" + (sameDay ? " same" : "") + (past ? " past" : "") + (isToday ? (thin(m) ? " now" : " today") : "") + (fav ? " fav" : "") + (thin(m) ? " train" : "");
+              li.tabIndex = 0;
+              li.setAttribute("role", "button");
+              li.setAttribute("aria-haspopup", "dialog");
+              li.onclick = () => openDetail(m.start, [m]);
+              // clic sur la date : la fiche de la journée (tous les matchs du jour + « Partager la journée »)
+              if (!sameDay) {
+                d.classList.add("dlink");
+                d.title = "Voir la journée";
+                d.onclick = (e) => {
+                  e.stopPropagation();
+                  const day = new Date(m.start);
+                  day.setHours(0, 0, 0, 0);
+                  openDetail(day, dayAll(day), true);
+                };
+              }
+              li.onkeydown = (e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  openDetail(m.start, [m]);
+                }
+              };
+              ul.append(li);
+            }
+          };
+          addRows(shown);
+          // semaine sans match (ou cette semaine, matchs tous joués), sous la liste : « Prochain match : sam. 19/12 → », ouvre sa semaine
+          if (s.next && !left.length) {
             const n = s.next;
             const li = document.createElement("li");
             li.className = "empty";
@@ -2426,6 +2468,22 @@
               });
             li.append(b);
             ul.append(li);
+          }
+          // « ▸ Déjà passés (3) » en bas ; ouvert, les passés s'affichent juste en dessous (dans l'ordre des jours)
+          if (nPast) {
+            const li = document.createElement("li");
+            li.className = "fold";
+            const b = document.createElement("button");
+            b.type = "button";
+            b.textContent = `${showPast ? "▾" : "▸"} Déjà passés (${nPast})`;
+            b.setAttribute("aria-expanded", showPast);
+            b.onclick = () => {
+              showPast = !showPast;
+              render();
+            };
+            li.append(b);
+            ul.append(li);
+            addRows(pastList);
           }
           // Classement : poule du prochain match de l'équipe, sinon de son dernier match
           let pool = "";
@@ -2477,7 +2535,7 @@
               // en clair, sous la période : ce que fait le bouton
               const back = document.createElement("small");
               back.className = "back";
-              back.textContent = isNew ? "Revenir aux prochains entraînements" : state.team ? "Revenir aux prochains matchs" : "Revenir à cette semaine";
+              back.textContent = isNew ? "Revenir aux prochains entraînements" : state.team ? "Revenir aux prochains matchs" : "Revenir à aujourd'hui";
               $("week").append(back);
             }
             $("week").setAttribute("aria-pressed", home);
