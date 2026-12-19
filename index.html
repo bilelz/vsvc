@@ -794,35 +794,29 @@
         border: 0;
         background: none;
         font: inherit;
-        font-weight: 600;
-        color: var(--ink, inherit);
+        color: var(--mute);
         text-align: left;
         cursor: pointer;
+      }
+      .box .empty .next .nd {
+        font-weight: 600;
+        color: var(--ink, inherit);
       }
       .box .empty .next:hover {
         text-decoration: underline;
       }
-      /* « ▸ Déjà passés (3) » en tête de la semaine en cours : discret, en gris */
-      .box li.fold {
+      /* « À venir » : repère discret à chaque nouvelle semaine */
+      .box li.wsep {
         display: block;
-        padding: 0;
-      }
-      /* sous « Prochain match » : pas de trait, un seul séparateur dans l'encart */
-      .box li.empty + li.fold {
         border-top: 0;
-        margin-top: -10px;
-      }
-      .box li.fold button {
-        min-height: 36px;
-        padding: 0;
-        border: 0;
-        background: none;
-        font: inherit;
+        padding: 14px 0 2px;
+        font-size: 0.8em;
+        font-weight: 600;
         color: var(--mute);
-        cursor: pointer;
       }
-      .box li.fold button:hover {
-        color: var(--ink, inherit);
+      .box li.wsep + li.pick {
+        margin-top: 4px;
+        border-top: 0;
       }
       /* Copier : discret, en haut à droite de l'encart */
       .copy {
@@ -871,16 +865,6 @@
         display: flex;
         gap: 6px;
       }
-      /* vue d'une équipe : « 🏐 Afficher les entraînements », même forme que Partager, sur sa propre ligne */
-      .copy.trains {
-        display: flex;
-        height: 36px;
-        margin-top: 12px;
-        padding: 0 14px;
-      }
-      .copy.trains[hidden] {
-        display: none;
-      }
       .box-foot {
         display: flex;
         flex-wrap: wrap;
@@ -925,8 +909,6 @@
           </div>
         </div>
         <ul id="list"></ul>
-        <!-- « prochains matchs » d'une équipe : entraînements repliés par défaut -->
-        <button class="copy trains" id="trains" type="button" aria-controls="list" hidden></button>
         <div class="box-foot">
           <!-- jours de match, semaine en cours : récap des matchs du jour (terrains pris le soir) -->
           <button class="copy" id="shareToday" hidden>Partager les matchs du jour</button>
@@ -1155,6 +1137,13 @@
         background: none;
         color: var(--mute);
       }
+      /* aucun match dans la liste : les entraînements en couleur normale, comme un match */
+      .box li.pick.train.solo {
+        color: var(--ink);
+      }
+      .box li.pick.train.solo::after {
+        opacity: 1;
+      }
       .box li.pick.train.same {
         margin-top: 0;
       }
@@ -1165,11 +1154,8 @@
         top: 1px;
         color: var(--ink);
       }
+      /* chevron de même taille que celui des matchs, juste plus pâle (ligne grise) */
       .box li.pick.train::after {
-        width: 6px;
-        height: 6px;
-        right: 11px;
-        border-width: 2px 2px 0 0;
         opacity: 0.5;
       }
       .box li.pick.train:hover {
@@ -2257,17 +2243,38 @@
             "i",
           );
 
+        // « À venir » : les matchs (club : 2 semaines ; une équipe : tous ses prochains) ;
+        // les entraînements des 2 semaines seulement s'il n'y a aucun match (même règle partout)
+        function aVenir(up, until, isNew) {
+          const soon = up.filter((m) => m.start < until);
+          if (isNew) return soon; // Loisirs : leurs entraînements sont leurs « matchs »
+          const ms = (state.team ? up : soon).filter((m) => !m.training);
+          return ms.some((m) => !m.cancelled) ? ms : soon;
+        }
+
         function selection() {
           const today = new Date();
           today.setHours(0, 0, 0, 0);
           const weekly = byWeek();
           const isNew = state.team === NEW; // pas de match : on parle d'entraînements
-          if (state.team && !weekly) {
-            const of = teamFilter(state.team);
+          // « À venir », comme la vue Planning de Google Agenda : à partir de maintenant, ce qui est fini disparaît
+          if (!weekly) {
+            const of = state.team ? teamFilter(state.team) : () => true;
+            const now = new Date();
+            const up = events.filter((m) => (m.end || m.start) >= now && of(m));
+            // au plus 2 semaines : la fin de la semaine en cours, puis la suivante en entier
+            const until = startOfWeek(now);
+            until.setDate(until.getDate() + 14);
             return {
-              head: `${whoName(state.team)} – ${isNew ? "prochains entraînements" : "prochains matchs"}`,
+              // « À venir » est déjà écrit dans la barre ‹ › : pas de sous-titre
+              head: state.team
+                ? `${whoName(state.team)} – ${isNew ? "prochains entraînements" : "prochains matchs"}`
+                : "VSVC",
               empty: isNew ? "Aucun entraînement à venir" : "Aucun match à venir",
-              list: events.filter((m) => m.start >= today && of(m)),
+              // une équipe : tous ses prochains matchs, et ses entraînements jusqu'à la même date
+              list: aVenir(up, until, isNew),
+              // aucun match d'ici là (vacances) : « Prochain match : lun. 04/01 → » sous la liste
+              next: state.team ? null : up.find((m) => !m.training && !m.cancelled && m.start >= until),
             };
           }
           const from = state.d ? today : mondayOf(state.w);
@@ -2301,16 +2308,6 @@
         }
         let trackedTeam = "";
 
-        // entraînements dépliés ? (repliés à chaque ouverture, rien d'enregistré)
-        let showTrain = false;
-        $("trains").onclick = () => {
-          showTrain = !showTrain;
-          render();
-        };
-
-        // déjà passés de la semaine en cours : repliés derrière « ▸ Déjà passés (3) » (rien d'enregistré)
-        let showPast = false;
-
         function render() {
           const s = selection();
           const isNew = state.team === NEW; // Loisirs : leurs entraînements sont la liste, en cartes comme des matchs
@@ -2319,19 +2316,8 @@
           const thin = (m) => m.training && !isNew;
           const now = new Date();
           const isPast = (m) => (m.end || m.start) < now;
-          // période en cours (cette semaine, aujourd'hui) : les passés sont toujours repliés ;
-          // une autre semaine : seulement s'il reste quelque chose à venir (une semaine passée s'affiche en entier)
-          const cur = byWeek() && (state.d || state.w === 0);
-          // matchs encore à jouer (période en cours) ; ailleurs, tous les matchs
-          const left = cur ? matches.filter((m) => !isPast(m)) : matches;
-          // les matchs d'abord : entraînements derrière un bouton ;
-          // plus de match à venir dans la semaine : entraînements affichés directement, sans bouton
-          const nTrain = byWeek() && !left.length ? 0 : s.list.length - matches.length;
-          const all = [...(nTrain && !showTrain ? matches : s.list)].sort((a, b) => ymd(a.start).localeCompare(ymd(b.start)) || thin(a) - thin(b) || a.start - b.start);
-          const nPast = cur || all.some((m) => !isPast(m)) ? all.filter(isPast).length : 0;
-          // à venir dans la liste ; passés à part, sous « ▾ Déjà passés » quand on l'ouvre
-          const shown = nPast ? all.filter((m) => !isPast(m)) : all;
-          const pastList = nPast && showPast ? all.filter(isPast) : [];
+          // par jour, les matchs avant les entraînements
+          const shown = [...s.list].sort((a, b) => ymd(a.start).localeCompare(ymd(b.start)) || thin(a) - thin(b) || a.start - b.start);
           {
             const emo = document.createElement("span");
             emo.className = "emo";
@@ -2350,21 +2336,29 @@
           const ul = $("list");
           ul.textContent = "";
           // « Aucun match… » : seulement si rien n'est affiché, pas même un entraînement
-          if (!shown.length && !(all.length && s.next)) {
+          // (« À venir » vide pendant les vacances : la ligne « Prochain match → » suffit)
+          if (!shown.length && !(s.next && !byWeek())) {
             const p = document.createElement("li");
             p.className = "empty";
             p.style.display = "block";
-            // tout est passé (replié) : rien, « Prochain match » suit ; sinon (fin de saison) « Plus de match cette semaine »
-            p.textContent = all.length
-              ? `Plus ${isNew ? "d'entraînement" : "de match"} ${state.d ? "aujourd'hui" : "cette semaine"}`
-              : s.empty;
+            p.textContent = s.empty;
             ul.append(p);
           }
           // comme la vue Planning de Google Agenda : la date une seule fois par jour,
           // un séparateur seulement entre deux jours ; les matchs déjà joués sont estompés
           const addRows = (rows) => {
             let prevDay = "";
+            let prevWeek = ymd(mondayOf(0)); // « À venir » : petite ligne « Semaine du 21/12 » à chaque nouvelle semaine
             for (const m of rows) {
+              const wk = ymd(startOfWeek(m.start));
+              if (!byWeek() && wk !== prevWeek) {
+                const sep = document.createElement("li");
+                sep.className = "wsep";
+                sep.textContent = "Semaine du " + dm(startOfWeek(m.start));
+                ul.append(sep);
+                prevDay = "";
+              }
+              prevWeek = wk;
               const li = document.createElement("li");
               const d = document.createElement("span");
               d.className = "d";
@@ -2424,7 +2418,7 @@
               }
               li.append(d, i, t);
               li.className =
-                "pick" + (sameDay ? " same" : "") + (past ? " past" : "") + (isToday ? (thin(m) ? " now" : " today") : "") + (fav ? " fav" : "") + (thin(m) ? " train" : "");
+                "pick" + (sameDay ? " same" : "") + (past ? " past" : "") + (isToday ? (thin(m) ? " now" : " today") : "") + (fav ? " fav" : "") + (thin(m) ? " train" : "") + (thin(m) && !matches.length ? " solo" : "");
               li.tabIndex = 0;
               li.setAttribute("role", "button");
               li.setAttribute("aria-haspopup", "dialog");
@@ -2450,8 +2444,8 @@
             }
           };
           addRows(shown);
-          // semaine sans match (ou cette semaine, matchs tous joués), sous la liste : « Prochain match : sam. 19/12 → », ouvre sa semaine
-          if (s.next && !left.length) {
+          // « À venir » sans match d'ici 2 semaines (vacances), sous la liste : « Prochain match : lun. 04/01 → », ouvre sa semaine
+          if (s.next && !byWeek() && !matches.length) {
             const n = s.next;
             const li = document.createElement("li");
             li.className = "empty";
@@ -2459,31 +2453,19 @@
             const b = document.createElement("button");
             b.type = "button";
             b.className = "next";
-            b.textContent = `${isNew ? "Prochain entraînement" : "Prochain match"} : ${JOURS[n.start.getDay()].toLowerCase()} ${dm(n.start)} →`;
+            // discret : « Prochain match : » en gris, seule la date ressort
+            const nd = document.createElement("span");
+            nd.className = "nd";
+            nd.textContent = `${JOURS[n.start.getDay()].toLowerCase()} ${dm(n.start)} →`;
+            b.append(`${isNew ? "Prochain entraînement" : "Prochain match"} : `, nd);
             b.onclick = () =>
               go({
-                wk: !!state.team, // reste sur le même « qui »
+                wk: true, // la semaine de ce match, en entier
                 d: false,
                 w: Math.round((startOfWeek(n.start) - mondayOf(0)) / (7 * DAY)), // écart en semaines (arrondi : heure d’été)
               });
             li.append(b);
             ul.append(li);
-          }
-          // « ▸ Déjà passés (3) » en bas ; ouvert, les passés s'affichent juste en dessous (dans l'ordre des jours)
-          if (nPast) {
-            const li = document.createElement("li");
-            li.className = "fold";
-            const b = document.createElement("button");
-            b.type = "button";
-            b.textContent = `${showPast ? "▾" : "▸"} Déjà passés (${nPast})`;
-            b.setAttribute("aria-expanded", showPast);
-            b.onclick = () => {
-              showPast = !showPast;
-              render();
-            };
-            li.append(b);
-            ul.append(li);
-            addRows(pastList);
           }
           // Classement : poule du prochain match de l'équipe, sinon de son dernier match
           let pool = "";
@@ -2496,10 +2478,8 @@
           }
           // « Partager » le récap : seulement s'il y a des matchs dans la liste
           $("copy").hidden = !matches.length;
-          $("trains").hidden = !nTrain;
-          $("trains").textContent = `🏐 ${showTrain ? "Masquer" : "Afficher"} les entraînements`;
           // « Partager les matchs du jour » : vue de la semaine en cours, un jour où un match (non annulé) se joue
-          $("shareToday").hidden = !(!state.team && state.w === 0 && todayHasMatch());
+          $("shareToday").hidden = !(!state.team && !state.wk && todayHasMatch());
           $("rank").hidden = !pool;
           // vue d'une équipe : ☆ Suivre / ★ Suivie
           $("fav").hidden = !FAV || !state.team || state.team === MINE;
@@ -2524,9 +2504,9 @@
           // période : « Cette semaine », « Semaine du 14/12 » ou « Prochains matchs » (vue de départ d'une équipe) ;
           // allumée quand on est sur la vue de départ
           {
-            const home = !state.d && state.w === 0 && !state.wk;
+            const home = !state.d && !state.wk;
             const label = !byWeek()
-              ? isNew ? "Prochains entraînements" : "Prochains matchs"
+              ? !state.team ? "À venir" : isNew ? "Prochains entraînements" : "Prochains matchs"
               : state.w === 0
                 ? "Cette semaine"
                 : "Semaine du " + dm(mondayOf(state.w));
@@ -2569,8 +2549,10 @@
           const h = decodeURIComponent(location.hash.slice(1));
           state = { w: 0, d: false, team: "" };
           // (l'ancien lien #aujourdhui ouvre simplement la semaine)
-          if (/^semaine[+-]\d+$/.test(h))
+          if (/^semaine[+-]\d+$/.test(h)) {
             state.w = parseInt(h.slice(7), 10);
+            state.wk = true;
+          }
           else if (h === "mes-equipes") {
             const mine = myTeams();
             state.team = mine.length >= 2 ? MINE : mine[0] || "";
@@ -2642,7 +2624,8 @@
         // « ★ Mes équipes » : pseudo-équipe qui réunit les matchs des équipes suivies
         const MINE = "★";
         // vue par semaine : semaine du club, ou d'une équipe / de mes équipes après ‹ ›
-        const byWeek = () => !state.team || !!state.wk;
+        // vue de départ « À venir » ; ‹ › ouvrent des semaines complètes
+        const byWeek = () => !!state.wk;
         const whoName = (t) => (t === MINE ? "Mes équipes" : teamLabels.get(t) || t);
         const teamFilter = (t) => (t === MINE ? (m) => !m.info && isFav(m) : (m) => concerns(t, m));
         // adresse de la vue : « VSVC 1 » → #1, « VSVC A » → #a, Mes équipes → #mes-equipes
@@ -2714,7 +2697,8 @@
           render();
         };
         // ‹ › : semaine voisine, sans changer de « qui » (club, mes équipes ou une équipe)
-        const step = (n) => go({ w: (byWeek() ? state.w : 0) + n, wk: !!state.team, d: false });
+        // depuis « À venir » : › la semaine prochaine, ‹ la semaine en cours en entier
+        const step = (n) => go({ w: byWeek() ? state.w + n : n > 0 ? 1 : 0, wk: true, d: false });
         $("prev").onclick = () => step(-1);
         $("next").onclick = () => step(1);
         // période : ramène à la vue de départ du « qui » (cette semaine, ou les prochains matchs d'une équipe)
