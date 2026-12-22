@@ -1223,6 +1223,7 @@
           0 30px 80px -20px rgb(0 0 0 / 0.45);
         color: var(--ink);
         overflow: auto;
+        overscroll-behavior: contain; /* glisser la fiche ne lance pas le « tirer pour recharger » de Chrome */
       }
       .sheet::backdrop {
         background: rgb(10 15 30 / 0.35);
@@ -1245,6 +1246,9 @@
           margin: auto 0 0;
           padding-bottom: max(18px, env(safe-area-inset-bottom));
           border-radius: 26px 26px 0 0;
+          /* panneau sur au moins 40 % de l'écran (comme les réactions de WhatsApp), même pour une fiche courte */
+          min-height: 40vh;
+          min-height: 40dvh;
         }
         .sheet[open] {
           animation: up 0.32s cubic-bezier(0.2, 0.9, 0.3, 1);
@@ -1253,6 +1257,22 @@
           from {
             transform: translateY(100%);
           }
+        }
+        /* poignée : le panneau se ferme en le glissant vers le bas */
+        .sheet .md-head::before {
+          content: "";
+          position: absolute;
+          top: 6px;
+          left: 50%;
+          width: 36px;
+          height: 5px;
+          margin-left: -18px;
+          border-radius: 3px;
+          background: var(--mute);
+          opacity: 0.35;
+        }
+        .sheet .md-head {
+          padding-top: 18px;
         }
       }
       .md-head {
@@ -2014,6 +2034,12 @@
       <div class="prefs">
         <div class="pref" hidden>
           <button class="copy install" id="install" type="button">📲 Installer l'appli</button>
+        </div>
+      </div>
+      <!-- Partager le site : collé au bas de la page, dans la grande marge du pied de page -->
+      <div class="prefs share-site">
+        <div class="pref">
+          <button class="copy install" id="shareSite" type="button">Partager le site</button>
         </div>
       </div>
     </footer>
@@ -2847,6 +2873,12 @@
           track("partage-jour");
           shareOrCopy($("shareToday"), dayText(new Date()));
         };
+        // tout en bas : partager l'adresse du site, seule (sans équipe ni semaine)
+        shareBtn($("shareSite"), "Partager le site");
+        $("shareSite").onclick = () => {
+          track("partage-site");
+          shareOrCopy($("shareSite"), siteUrl());
+        };
 
         /* ===== Calendrier du mois ===== */
         const cid = encodeURIComponent(CONFIG.CALENDAR_ID);
@@ -3379,6 +3411,53 @@
           d.addEventListener("click", (e) => {
             if (e.target === e.currentTarget) e.currentTarget.close();
           });
+        // mobile : glisser le panneau vers le bas pour le fermer, comme dans une appli
+        // (seulement quand son contenu est tout en haut, sinon le doigt fait défiler la fiche)
+        for (const d of [$("mDetail"), $("mLegal"), $("mDebug"), $("mInstall")]) {
+          let y0 = 0, x0 = 0, t0 = 0, dy = 0, drag = false, on = false;
+          d.addEventListener("touchstart", (e) => {
+            on = innerWidth <= 600 && e.touches.length === 1 && d.scrollTop <= 0 && !e.target.closest("input, textarea, select");
+            drag = false;
+            dy = 0;
+            if (!on) return;
+            y0 = e.touches[0].clientY;
+            x0 = e.touches[0].clientX;
+            t0 = Date.now();
+          }, { passive: true });
+          d.addEventListener("touchmove", (e) => {
+            if (!on) return;
+            const my = e.touches[0].clientY - y0, mx = e.touches[0].clientX - x0;
+            if (!drag) {
+              // vers le haut ou de côté : défilement normal
+              if (my <= 0 || Math.abs(mx) > my || d.scrollTop > 0) return void (on = false);
+              if (my < 6) return;
+              drag = true;
+              d.style.transition = "none";
+              d.style.animation = "none";
+            }
+            e.preventDefault();
+            dy = Math.max(0, my);
+            d.style.transform = `translateY(${dy}px)`;
+          }, { passive: false });
+          const end = () => {
+            if (!drag) return;
+            drag = on = false;
+            const fast = dy / Math.max(1, Date.now() - t0) > 0.35; // geste vif
+            d.style.transition = "transform .22s ease-out";
+            if (dy > Math.min(120, d.offsetHeight / 3) || (fast && dy > 30)) {
+              d.style.transform = "translateY(100%)";
+              setTimeout(() => {
+                d.close();
+                d.style.transition = d.style.transform = d.style.animation = "";
+              }, 220);
+            } else {
+              d.style.transform = "";
+              setTimeout(() => (d.style.transition = d.style.animation = ""), 220);
+            }
+          };
+          d.addEventListener("touchend", end);
+          d.addEventListener("touchcancel", end);
+        }
         // le mois suit la semaine affichée (sauf vue équipe)
         function syncCal() {
           let ref;
@@ -3719,7 +3798,16 @@
       }
       /* grande marge en bas de page (tous les styles ; en VSVC VI, on y voit la plage) */
       footer {
+        position: relative;
         padding-bottom: calc(40vmin + env(safe-area-inset-bottom));
+      }
+      /* « Partager le site » : tout en bas de la page */
+      footer .share-site {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: calc(20px + env(safe-area-inset-bottom));
+        margin: 0;
       }
       /* Titre « VSVC » comme l'icône : « VS » blanc, « VC » en dégradé coucher de soleil,
          gros contour violet foncé et ombre portée (dans les deux styles) */
