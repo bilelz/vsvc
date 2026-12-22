@@ -422,7 +422,7 @@
       }
     </style>
     <header>
-      <div class="bar glass" role="button" tabindex="0" aria-label="Retour à cette semaine et mise à jour des matchs" title="Cette semaine · mettre à jour">
+      <div class="bar glass" role="button" tabindex="0" aria-label="Retour à « À venir » et mise à jour des matchs" title="À venir · mettre à jour">
         <div class="banner" aria-hidden="true"><span class="skin"></span></div>
         <div>
           <h1><span class="brand"><span class="vs">VS</span><span class="vc">VC</span></span></h1>
@@ -1120,6 +1120,12 @@
       .box li:is(.today, .now) :is(.dn, .dd) {
         color: var(--court);
         font-weight: 700;
+      }
+      /* demain : « Demain » à la place du jour, en couleur d'accent */
+      .box li.is-tmw .dn {
+        color: var(--court);
+        font-weight: 700;
+        font-size: 0.92em;
       }
       @media (max-width: 600px) {
         .box li.pick {
@@ -2140,6 +2146,7 @@
             if (pageToken) q.set("pageToken", pageToken);
             const r = await fetch(
               `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(CONFIG.CALENDAR_ID)}/events?${q}`,
+              { cache: "no-store" },
             );
             if (!r.ok)
               throw new Error("API Google Calendar : HTTP " + r.status);
@@ -2308,7 +2315,14 @@
         }
         let trackedTeam = "";
 
+        // état affiché (jour + nombre d'événements finis) : s'il change, la liste est redessinée
+        let drawn = "";
+        const drawSig = () => {
+          const now = new Date();
+          return ymd(now) + "|" + events.filter((m) => (m.end || m.start) < now).length;
+        };
         function render() {
+          drawn = drawSig();
           const s = selection();
           const isNew = state.team === NEW; // Loisirs : leurs entraînements sont la liste, en cartes comme des matchs
           const matches = isNew ? s.list : s.list.filter((m) => !m.training);
@@ -2407,6 +2421,11 @@
                 bd.textContent = "Match day";
                 t.append(bd);
               }
+              // demain (match ou entraînement) : « Demain » à la place du jour dans la colonne de date
+              const tmw = new Date(now);
+              tmw.setDate(now.getDate() + 1);
+              const isTmw = day === ymd(tmw);
+              if (isTmw) dn.textContent = "Demain";
               // semaine du club : les matchs des équipes suivies ressortent (★ + gras)
               const fav = !state.team && !m.info && isFav(m);
               if (fav) {
@@ -2418,7 +2437,7 @@
               }
               li.append(d, i, t);
               li.className =
-                "pick" + (sameDay ? " same" : "") + (past ? " past" : "") + (isToday ? (thin(m) ? " now" : " today") : "") + (fav ? " fav" : "") + (thin(m) ? " train" : "") + (thin(m) && !matches.length ? " solo" : "");
+                "pick" + (sameDay ? " same" : "") + (past ? " past" : "") + (isToday ? (thin(m) ? " now" : " today") : "") + (fav ? " fav" : "") + (thin(m) ? " train" : "") + (thin(m) && !matches.length ? " solo" : "") + (isTmw ? " is-tmw" : "");
               li.tabIndex = 0;
               li.setAttribute("role", "button");
               li.setAttribute("aria-haspopup", "dialog");
@@ -3457,14 +3476,31 @@
           loading = false;
         }
         boot(false);
-        // clic sur l'en-tête : retour à « cette semaine » et matchs relus chez Google
+        // une version plus récente du site est-elle en ligne ? (dates à la seconde : site en ligne / page ouverte)
+        async function newVersion() {
+          try {
+            const r = await fetch(location.pathname, { method: "HEAD", cache: "no-cache" });
+            return r.ok && Date.parse(r.headers.get("last-modified")) > Date.parse(document.lastModified);
+          } catch (e) {
+            return false; // hors ligne : on garde la page affichée
+          }
+        }
+        // clic sur l'en-tête : retour à « À venir » et matchs relus chez Google ;
+        // si une nouvelle version du site est en ligne, la page est rechargée
         {
           const bar = document.querySelector("header .bar");
-          bar.onclick = () => boot(true);
+          const refresh = async () => {
+            if (loading) return;
+            bar.classList.add("busy"); // le ballon tourne pendant la vérification
+            if (await newVersion()) return location.reload();
+            bar.classList.remove("busy");
+            boot(true);
+          };
+          bar.onclick = refresh;
           bar.onkeydown = (e) => {
             if (e.key === "Enter" || e.key === " ") {
               e.preventDefault();
-              boot(true);
+              refresh();
             }
           };
         }
@@ -3481,16 +3517,28 @@
             }
             const away = left ? Date.now() - left : 0;
             if (away < MIN) return;
-            try {
-              const r = await fetch(location.pathname, { method: "HEAD", cache: "no-cache" });
-              if (!r.ok) return;
-              // dates à la seconde : celle du site en ligne et celle de la page ouverte
-              const newer = Date.parse(r.headers.get("last-modified")) > Date.parse(document.lastModified);
-              // une fiche ou un formulaire ouvert : on ne coupe pas, ce sera au prochain retour
-              if ((newer || away > 30 * MIN) && !document.querySelector("dialog[open]")) return location.reload();
-            } catch (e) {} // hors ligne : on garde la page affichée
+            const newer = await newVersion();
+            // une fiche ou un formulaire ouvert : on ne coupe pas, ce sera au prochain retour
+            if ((newer || away > 30 * MIN) && navigator.onLine !== false && !document.querySelector("dialog[open]"))
+              return location.reload();
             if (away >= CONFIG.CACHE_MIN * MIN) boot(false, true);
           });
+        }
+        // page restée ouverte : à minuit (« Demain » devient « Match day ») et quand un match se termine
+        // (il sort de « À venir »), la liste se redessine d'elle-même. Vérifié chaque minute, et tout de suite
+        // au retour sur l'appli (minuteur en pause en arrière-plan) et à la fermeture d'une fiche
+        {
+          const fresh = () => {
+            if (document.visibilityState !== "visible" || !events.length || !drawn) return;
+            if (drawSig() === drawn || document.querySelector("dialog[open]")) return; // fiche ouverte : à sa fermeture
+            render();
+          };
+          setInterval(fresh, 60e3);
+          document.addEventListener("visibilitychange", fresh);
+          addEventListener("pageshow", fresh);
+          addEventListener("focus", fresh);
+          // fiche fermée (bouton, fond, Échap) : « close » ne remonte pas, d'où la capture ; clic et touche en renfort
+          for (const e of ["close", "click", "keyup"]) document.addEventListener(e, () => setTimeout(fresh), true);
         }
         window.addEventListener("hashchange", () => {
           const ev = evFromHash(decodeURIComponent(location.hash.slice(1)));
