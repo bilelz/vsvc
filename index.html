@@ -1143,7 +1143,7 @@
         background: none;
         color: var(--mute);
       }
-      /* aucun match dans la liste : les entraînements en couleur normale, comme un match */
+      /* aucun match dans la liste ou dans la semaine (« À venir ») : les entraînements en couleur normale */
       .box li.pick.train.solo {
         color: var(--ink);
       }
@@ -2277,12 +2277,17 @@
           );
 
         // « À venir » : les matchs (club : 2 semaines ; une équipe : tous ses prochains) ;
-        // les entraînements des 2 semaines seulement s'il n'y a aucun match (même règle partout)
-        function aVenir(up, until, isNew) {
+        // les entraînements des 2 semaines s'il n'y a aucun match, ou seulement ceux de la semaine
+        // en cours si elle n'a pas de match, même déjà joué (même règle partout)
+        function aVenir(up, until, isNew, of) {
           const soon = up.filter((m) => m.start < until);
           if (isNew) return soon; // Loisirs : leurs entraînements sont leurs « matchs »
           const ms = (state.team ? up : soon).filter((m) => !m.training);
-          return ms.some((m) => !m.cancelled) ? ms : soon;
+          if (!ms.some((m) => !m.cancelled)) return soon;
+          const from = mondayOf(0);
+          const to = mondayOf(1);
+          const weekHasMatch = events.some((m) => m.start >= from && m.start < to && !m.training && !m.info && !m.cancelled && of(m));
+          return weekHasMatch ? ms : up.filter((m) => (m.training ? m.start < to : ms.includes(m)));
         }
 
         function selection() {
@@ -2304,8 +2309,8 @@
                 ? `${whoName(state.team)} – ${isNew ? "prochains entraînements" : "prochains matchs"}`
                 : "VSVC",
               empty: isNew ? "Aucun entraînement à venir" : "Aucun match à venir",
-              // une équipe : tous ses prochains matchs, et ses entraînements jusqu'à la même date
-              list: aVenir(up, until, isNew),
+              // une équipe : tous ses prochains matchs
+              list: aVenir(up, until, isNew, of),
               // aucun match d'ici là (vacances) : « Prochain match : lun. 04/01 → » sous la liste
               next: state.team ? null : up.find((m) => !m.training && !m.cancelled && m.start >= until),
             };
@@ -2463,7 +2468,7 @@
               }
               li.append(d, i, t);
               li.className =
-                "pick" + (sameDay ? " same" : "") + (past ? " past" : "") + (isToday ? (thin(m) ? " now" : " today") : "") + (fav ? " fav" : "") + (thin(m) ? " train" : "") + (thin(m) && !matches.length ? " solo" : "") + (isTmw ? " is-tmw" : "");
+                "pick" + (sameDay ? " same" : "") + (past ? " past" : "") + (isToday ? (thin(m) ? " now" : " today") : "") + (fav ? " fav" : "") + (thin(m) ? " train" : "") + (thin(m) && (!byWeek() || !matches.length) ? " solo" : "") + (isTmw ? " is-tmw" : "");
               li.tabIndex = 0;
               li.setAttribute("role", "button");
               li.setAttribute("aria-haspopup", "dialog");
