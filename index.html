@@ -2457,8 +2457,8 @@
               tmw.setDate(now.getDate() + 1);
               const isTmw = day === ymd(tmw);
               if (isTmw) dn.textContent = "Demain";
-              // semaine du club : les matchs des équipes suivies ressortent (★ + gras)
-              const fav = !state.team && !m.info && isFav(m);
+              // semaine du club : les matchs des équipes suivies ressortent (★ + gras), pas les entraînements
+              const fav = !state.team && !m.info && !m.training && isFav(m);
               if (fav) {
                 const st = document.createElement("span");
                 st.className = "star";
